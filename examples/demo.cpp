@@ -66,5 +66,37 @@ int main() {
     } catch (const QuotaExceededError& e) {
         std::cout << "QuotaExceededError: " << e.what() << "\n";
     }
+    std::cout << "\n=== Q1: Journal subscription ===\n";
+
+    Catalog journalCatalog;
+    journalCatalog.emplace<Journal>(
+        "J001", "Computing Research", "1234-5678",
+        "University Press", 2026, Money::of(500), 12, 2);
+
+    Budget journalBudget(Money::of(5000));
+    journalBudget.setQuota(
+        ResourceCategory::Journal, {3, Money::of(3000)});
+
+    AcquisitionManager journalAcq(journalCatalog, journalBudget);
+
+    std::cout << journalCatalog.get("J001");
+
+    std::cout << "Quote for 3 copies over 2 years: "
+              << journalAcq.quote("J001", 3) << "\n";
+
+    journalAcq.purchase("J001", 3);
+
+    journalAcq.printReport(std::cout);
+    journalBudget.print(std::cout);
+
+    std::cout << "Journal copies held: "
+              << journalCatalog.holdings("J001") << "\n";
+
+    try {
+        journalAcq.purchase("J001", 1);
+    } catch (const QuotaExceededError& e) {
+        std::cout << "Expected journal quota rejection: "
+                  << e.what() << "\n";
+    }
     return 0;
 }

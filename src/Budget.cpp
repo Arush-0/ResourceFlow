@@ -10,8 +10,10 @@ namespace bookmgmt {
 
 namespace {
 // Every category, in the order Budget::print() lists them.
-const ResourceCategory kAllCategories[] = {ResourceCategory::Book,
-                                           ResourceCategory::ElectronicResource};
+const ResourceCategory kAllCategories[] = { ResourceCategory::Book,
+    ResourceCategory::ElectronicResource,
+    ResourceCategory::Journal
+};
 }
 
 Budget::Budget(Money total) : total_(total) {

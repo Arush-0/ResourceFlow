@@ -163,12 +163,86 @@ static void testAcquisition() {
     CHECK(acq.history().size() == 6);
 }
 
+static void testJournal() {
+    Journal j("J1", "Computing Research", "1234-5678",
+              "University Press", 2026, Money::of(500), 12);
+
+    CHECK(j.category() == ResourceCategory::Journal);
+    CHECK(!j.isDigital());
+    CHECK(j.issn() == "1234-5678");
+    CHECK(j.issuesPerYear() == 12);
+    CHECK(j.subscriptionYears() == 1);
+    CHECK(j.costFor(3) == Money::of(1500));
+
+    Journal multi("J2", "Systems Research", "8765-4321",
+                  "University Press", 2026, Money::of(500), 4, 2);
+
+    CHECK(multi.costFor(3) == Money::of(3000));
+
+    // Journal pricing must work through a Resource reference too.
+    const Resource& resource = multi;
+    CHECK(resource.costFor(3) == Money::of(3000));
+
+    CHECK_THROWS(j.costFor(0), std::invalid_argument);
+    CHECK_THROWS(j.costFor(-1), std::invalid_argument);
+
+    CHECK_THROWS(
+        Journal("J3", "Invalid", "1111-2222", "P",
+                2026, Money::of(100), 4, 0),
+        std::invalid_argument);
+
+    CHECK_THROWS(
+        Journal("J4", "Invalid", "1111-2222", "P",
+                2026, Money::of(100), 4, -1),
+        std::invalid_argument);
+
+    std::ostringstream details;
+    details << multi;
+
+    CHECK(details.str().find("issn: 8765-4321") != std::string::npos);
+    CHECK(details.str().find("issues per year: 4") != std::string::npos);
+    CHECK(details.str().find("subscription years: 2") != std::string::npos);
+
+    Catalog catalog;
+    catalog.emplace<Journal>(
+        "J5", "Library Journal", "2222-3333",
+        "P", 2026, Money::of(100), 6);
+
+    Budget budget(Money::of(1000));
+    budget.setQuota(ResourceCategory::Journal, {2, Money::of(250)});
+
+    AcquisitionManager acq(catalog, budget);
+    acq.purchase("J5", 2);
+
+    CHECK(catalog.holdings("J5") == 2);
+    CHECK(budget.usageFor(ResourceCategory::Journal).units == 2);
+    CHECK(budget.usageFor(ResourceCategory::Journal).spent == Money::of(200));
+
+    CHECK_THROWS(acq.purchase("J5", 1), QuotaExceededError);
+    CHECK(catalog.holdings("J5") == 2);
+    CHECK(budget.spent() == Money::of(200));
+
+    // Test spending quota separately from the unit quota.
+    Budget spendBudget(Money::of(1000));
+    spendBudget.setQuota(ResourceCategory::Journal, {10, Money::of(150)});
+
+    AcquisitionManager spendAcq(catalog, spendBudget);
+    CHECK_THROWS(spendAcq.purchase("J5", 2), QuotaExceededError);
+    CHECK(spendBudget.spent() == Money::of(0));
+    CHECK(catalog.holdings("J5") == 2);
+
+    std::ostringstream report;
+    budget.print(report);
+    CHECK(report.str().find("Journal") != std::string::npos);
+}
+
 int main() {
     testMoney();
     testResourcesAndCost();
     testCatalog();
     testBudget();
     testAcquisition();
+    testJournal();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }
