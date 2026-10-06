@@ -98,5 +98,24 @@ int main() {
         std::cout << "Expected journal quota rejection: "
                   << e.what() << "\n";
     }
+    std::cout << "\n=== Q2: EBook ===\n";
+    Catalog ebookCatalog;
+    ebookCatalog.emplace<EBook>("E001", "Clean Code (e-book)",
+                                std::vector<std::string>{"Robert C. Martin"},
+                                "978-0132350884", "Prentice Hall", 2008, Money::of(300),
+                                "https://example.org/e001", FileFormat::EPUB, true,
+                                LicenseModel::AnnualSubscription, Money::of(200));
+    std::cout << ebookCatalog.get("E001");
+    Budget ebookBudget(Money::of(5000));
+    ebookBudget.setQuota(ResourceCategory::EBook, {10, Money::of(2000)});
+    AcquisitionManager ebookAcq(ebookCatalog, ebookBudget);
+    std::cout << "5 seats of E001 = " << ebookAcq.quote("E001", 5)
+              << "  (platform fee + 5 x unit price)\n";
+    ebookAcq.purchase("E001", 5);
+    std::cout << "Seats held: " << ebookCatalog.holdings("E001") << "\n";
+    std::cout << "Can buy 6 more? " << (ebookAcq.canPurchase("E001", 6) ? "yes" : "no")
+              << " (EBook quota is 10 seats)\n";
+    ebookBudget.print(std::cout);
+
     return 0;
 }

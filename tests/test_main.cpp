@@ -236,6 +236,51 @@ static void testJournal() {
     CHECK(report.str().find("Journal") != std::string::npos);
 }
 
+static void testEBook() {
+    EBook e("E1", "Clean Code (e)", {"Robert C. Martin"}, "978-0132350884", "PH", 2008,
+            Money::of(10), "https://example.org/e1", FileFormat::EPUB, true,
+            LicenseModel::AnnualSubscription, Money::of(100));
+    CHECK(e.category() == ResourceCategory::EBook);
+    CHECK(e.isDigital());
+    CHECK(e.format() == FileFormat::EPUB && e.drmProtected());
+    CHECK(e.isbn() == "978-0132350884");
+    CHECK(joinAuthors(e.authors()) == "Robert C. Martin");
+    CHECK(std::string(categoryName(ResourceCategory::EBook)) == "EBook");
+
+    // Pricing is inherited unchanged: platformFee + unitPrice * seats.
+    CHECK(e.costFor(5) == Money::of(150));
+    CHECK_THROWS(e.costFor(0), std::invalid_argument);
+    const ElectronicResource& asElectronic = e;  // works through the parent type
+    CHECK(asElectronic.costFor(5) == Money::of(150));
+
+    // printDetails(): inherited fields first, then the new ones.
+    std::ostringstream os;
+    os << e;
+    const std::string out = os.str();
+    CHECK(out.find("access url") != std::string::npos);
+    CHECK(out.find("platform fee") != std::string::npos);
+    CHECK(out.find("authors: Robert C. Martin") != std::string::npos);
+    CHECK(out.find("isbn: 978-0132350884") != std::string::npos);
+    CHECK(out.find("format: EPUB") != std::string::npos);
+    CHECK(out.find("drm protected: yes") != std::string::npos);
+    CHECK(out.find("access url") < out.find("authors:"));
+
+    // E-books have a quota separate from other electronic resources.
+    Catalog c;
+    c.emplace<EBook>("E1", "T", std::vector<std::string>{"A"}, "i", "P", 2020,
+                     Money::of(10), "url", FileFormat::PDF, false);
+    c.emplace<ElectronicResource>("R1", "DB", "P", 2026, Money::of(10), "url");
+    Budget b(Money::of(1000));
+    b.setQuota(ResourceCategory::EBook, {2, Money::of(100)});
+    AcquisitionManager acq(c, b);
+    CHECK(acq.canPurchase("E1", 2));
+    CHECK(!acq.canPurchase("E1", 3));  // over the EBook unit quota
+    CHECK(acq.canPurchase("R1", 50));  // ElectronicResource has no quota
+    acq.purchase("E1", 2);
+    CHECK(b.usageFor(ResourceCategory::EBook).units == 2);
+    CHECK(b.usageFor(ResourceCategory::ElectronicResource).units == 0);
+}
+
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -243,6 +288,7 @@ int main() {
     testBudget();
     testAcquisition();
     testJournal();
+    testEBook();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }
