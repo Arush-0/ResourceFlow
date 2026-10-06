@@ -117,5 +117,24 @@ int main() {
               << " (EBook quota is 10 seats)\n";
     ebookBudget.print(std::cout);
 
+    std::cout << "\n=== Q3: AudioBook and Thesis ===\n";
+    Catalog q3Catalog;
+    q3Catalog.emplace<AudioBook>("A001", "Clean Code (audio)", "Prentice Hall", 2020,
+                                 Money::of(200), "https://example.org/a001",
+                                 "Narrator N", 600, LicenseModel::AnnualSubscription,
+                                 Money::of(100));
+    q3Catalog.emplace<Thesis>("T001", "Graph Algorithms", "A. Student", "IIIT Delhi",
+                              "PhD", "Prof. S", 2024);
+    std::cout << q3Catalog.get("A001") << q3Catalog.get("T001");
+    Budget q3Budget(Money::of(2000));
+    q3Budget.setQuota(ResourceCategory::ElectronicResource, {10, Money::of(1500)});
+    q3Budget.setQuota(ResourceCategory::Thesis, {5, Money::of(0)});
+    AcquisitionManager q3Acq(q3Catalog, q3Budget);
+    std::cout << "3 seats of A001 = " << q3Acq.quote("A001", 3) << "\n";
+    std::cout << "2 copies of T001 = " << q3Acq.quote("T001", 2) << "  (free)\n";
+    q3Acq.purchase("A001", 3);
+    q3Acq.purchase("T001", 2);
+    q3Budget.print(std::cout);
+
     return 0;
 }

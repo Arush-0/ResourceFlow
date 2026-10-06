@@ -281,6 +281,59 @@ static void testEBook() {
     CHECK(b.usageFor(ResourceCategory::ElectronicResource).units == 0);
 }
 
+static void testAudioBookAndThesis() {
+    // AudioBook: a digital, per-seat resource.
+    AudioBook a("A1", "Clean Code (audio)", "PH", 2020, Money::of(10), "url",
+                "Narrator N", 600, LicenseModel::AnnualSubscription, Money::of(100));
+    CHECK(a.narrator() == "Narrator N");
+    CHECK(a.durationMinutes() == 600);
+    CHECK(a.isDigital());
+    CHECK(a.costFor(5) == Money::of(150));  // platformFee + unitPrice * seats
+    CHECK_THROWS(a.costFor(0), std::invalid_argument);
+    CHECK_THROWS(AudioBook("A2", "T", "P", 2020, Money::of(1), "url", "N", 0),
+                 std::invalid_argument);
+    const ElectronicResource& asElectronic = a;
+    CHECK(asElectronic.costFor(2) == Money::of(120));
+    std::ostringstream aos;
+    aos << a;
+    CHECK(aos.str().find("access url") != std::string::npos);
+    CHECK(aos.str().find("narrator: Narrator N") != std::string::npos);
+    CHECK(aos.str().find("duration: 600 min") != std::string::npos);
+
+    // Thesis: free by default.
+    Thesis t("T1", "Graph Algorithms", "A. Student", "IIIT Delhi", "PhD", "Prof. S", 2024);
+    CHECK(t.category() == ResourceCategory::Thesis);
+    CHECK(std::string(categoryName(ResourceCategory::Thesis)) == "Thesis");
+    CHECK(!t.isDigital());
+    CHECK(t.unitPrice() == Money{});
+    CHECK(t.costFor(3) == Money{});
+    CHECK_THROWS(t.costFor(0), std::invalid_argument);
+    CHECK(t.university() == "IIIT Delhi" && t.degree() == "PhD" &&
+          t.supervisor() == "Prof. S");
+    std::ostringstream tos;
+    tos << t;
+    CHECK(tos.str().find("university: IIIT Delhi") != std::string::npos);
+    CHECK(tos.str().find("degree: PhD") != std::string::npos);
+    CHECK(tos.str().find("supervisor: Prof. S") != std::string::npos);
+
+    // A thesis can also carry a price, and works through the budget.
+    Thesis paid("T2", "Paid Thesis", "B", "U", "MTech", "S", 2023, Money::of(25));
+    CHECK(paid.costFor(2) == Money::of(50));
+
+    Catalog c;
+    c.emplace<Thesis>("T1", "Graph Algorithms", "A. Student", "IIIT Delhi", "PhD",
+                      "Prof. S", 2024);
+    Budget b(Money::of(100));
+    b.setQuota(ResourceCategory::Thesis, {2, Money::of(10)});
+    AcquisitionManager acq(c, b);
+    CHECK(acq.quote("T1", 2) == Money{});
+    CHECK(acq.canPurchase("T1", 2));
+    CHECK(!acq.canPurchase("T1", 3));  // unit quota still applies
+    acq.purchase("T1", 2);
+    CHECK(b.spent() == Money{});
+    CHECK(c.holdings("T1") == 2);
+}
+
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -289,6 +342,7 @@ int main() {
     testAcquisition();
     testJournal();
     testEBook();
+    testAudioBookAndThesis();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }

@@ -61,3 +61,20 @@ rejected purchases. The demo shows a purchase and quota rejection.
   (e.g. `BookInfo`) that both hold as a member (composition). Inheriting EBook from
   both Book and ElectronicResource would create a diamond (two `Resource`
   sub-objects) and need virtual inheritance, so composition is the simpler fix.
+
+## Q3 – AudioBook and Thesis (attempted)
+- **AudioBook** (narrator, duration in minutes) derives from `ElectronicResource`. An
+  audiobook is delivered digitally and licensed per user seat, so it should be
+  `isDigital()`, use the seat-based `costFor()` (platformFee + unitPrice × seats) and
+  later get the electronic rules for discounts and tax (Part B). Deriving from `Book`
+  would make it a print item (it has no binding or printed copies), so print-only
+  rules such as the hardcover surcharge and the print bulk discount would apply to it
+  wrongly. It has no category of its own, so it counts under the `ElectronicResource`
+  quota. Duration must be at least 1 minute (`std::invalid_argument` otherwise).
+- **Thesis** (university, degree, supervisor, plus author) derives directly from
+  `Resource`. It is neither a published print book (no ISBN, edition or binding) nor a
+  licensed online resource (no access URL, seats or platform fee), so neither `Book`
+  nor `ElectronicResource` fits. Its unit price defaults to zero, so the inherited
+  `costFor()` returns 0 ("usually free"); a price can still be given. The university
+  is stored as the Resource's publisher. It has its own `ResourceCategory::Thesis`
+  (added to `categoryName()` and `kAllCategories`) because `category()` is pure virtual.
