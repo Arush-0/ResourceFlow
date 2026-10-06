@@ -13,7 +13,8 @@ namespace {
 const ResourceCategory kAllCategories[] = { ResourceCategory::Book,
     ResourceCategory::ElectronicResource,
     ResourceCategory::Journal,
-    ResourceCategory::EBook
+    ResourceCategory::EBook,
+    ResourceCategory::Thesis
 };
 }
 
