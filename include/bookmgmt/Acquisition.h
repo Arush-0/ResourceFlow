@@ -8,6 +8,7 @@
 
 #include "bookmgmt/Budget.h"
 #include "bookmgmt/Catalog.h"
+#include "bookmgmt/Tax.h"
 
 namespace bookmgmt {
 
@@ -22,19 +23,29 @@ struct PurchaseRecord {
     std::string title;
     ResourceCategory category;
     int quantity;
-    Money cost;
+    Money cost;  // post-tax total: what is charged to the budget and quotas (Q6)
     bool approved;
     std::string reason;  // why it was rejected; empty if approved
+    Money preTaxCost;    // Q6: cost before tax (cost == preTaxCost + tax)
+    Money tax;           // Q6: tax charged on preTaxCost
 };
 
 class AcquisitionManager {
 public:
     AcquisitionManager(Catalog& catalog, Budget& budget);
 
+    // Q6: tax rates used for every later request (default: 0% for both kinds).
+    void setTaxPolicy(const TaxPolicy& policy) { taxes_ = policy; }
+    const TaxPolicy& taxPolicy() const { return taxes_; }
+
     // Price of a request without buying anything. Throws NotFoundError.
+    // quote() is the post-tax price (what would be charged and checked against
+    // the quotas); quotePreTax() is the price before tax.
     Money quote(const std::string& id, int quantity) const;
+    Money quotePreTax(const std::string& id, int quantity) const;
 
     // True if the purchase would be approved; if not, `reason` explains why.
+    // Quotas and the budget are checked against the post-tax cost.
     bool canPurchase(const std::string& id, int quantity,
                      std::string* reason = nullptr) const;
 
@@ -49,16 +60,26 @@ public:
     std::vector<PurchaseRecord> processBatch(const std::vector<PurchaseRequest>& reqs);
 
     const std::vector<PurchaseRecord>& history() const { return history_; }
-    Money totalSpent() const;
+    Money totalSpent() const;    // post-tax total of approved orders
+    Money totalPreTax() const;   // Q6: pre-tax total of approved orders
+    Money totalTax() const;      // Q6: tax paid on approved orders
 
     void printReport(std::ostream& os) const;
 
 private:
+    struct Price {
+        Money preTax;
+        Money tax;
+        Money total;  // preTax + tax
+    };
+    Price priceFor(const Resource& r, int quantity) const;
+
     PurchaseRecord& record(const Resource* r, const std::string& id, int qty,
-                           Money cost, bool approved, std::string reason);
+                           Price price, bool approved, std::string reason);
 
     Catalog& catalog_;
     Budget& budget_;
+    TaxPolicy taxes_;
     std::vector<PurchaseRecord> history_;
     int nextOrderNo_ = 1;
 };

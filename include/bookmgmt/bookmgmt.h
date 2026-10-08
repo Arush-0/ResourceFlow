@@ -2,6 +2,7 @@
 // Umbrella header: #include "bookmgmt/bookmgmt.h" to get the whole library.
 
 #include "bookmgmt/Acquisition.h"
+#include "bookmgmt/Tax.h"
 #include "bookmgmt/AudioBook.h"
 #include "bookmgmt/Book.h"
 #include "bookmgmt/Budget.h"

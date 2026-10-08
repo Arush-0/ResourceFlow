@@ -106,3 +106,24 @@ rejected purchases. The demo shows a purchase and quota rejection.
 - All arithmetic is done in integer minor units and rounded half up, so `Money` stays
   exact. Because `costFor()` is virtual, quotes, quota checks and the budget all use the
   discounted price automatically.
+
+## Q6 – Taxes (attempted)
+- New `TaxPolicy` class (`Tax.h`) with two configurable rates in percent: one for
+  print items (`Book`, `Journal`, `Thesis`) and one for electronic items
+  (`ElectronicResource`, `EBook`, `AudioBook`); `Resource::isDigital()` chooses which
+  applies. Both default to 0%, so existing behaviour is unchanged until a rate is set.
+  Rates are stored exactly (basis points); tax is rounded half up to a minor unit;
+  negative rates throw `std::invalid_argument`.
+- `Resource::costFor()` stays the pre-tax price. `AcquisitionManager` owns the policy
+  (`setTaxPolicy`) and works out preTax, tax and post-tax total for every request.
+- **Quotas are checked against the post-tax cost:** `canPurchase`, `purchase` and
+  `processBatch` pass the post-tax total to `Budget::check`/`commit`, so the unit
+  quota, spend quota and overall budget all see taxed money. The `Budget` therefore
+  tracks post-tax spending (the money actually paid).
+- `quote()` returns the post-tax price; the new `quotePreTax()` returns the price
+  before tax.
+- `PurchaseRecord` keeps `preTaxCost`, `tax` and `cost` (post-tax). Changing the policy
+  affects later orders only; earlier records keep the tax they were charged.
+- `printReport()` shows pre-tax, tax and post-tax for each order and the totals
+  `Total pre-tax`, `Total tax` and `Total spent (post-tax)`
+  (`totalPreTax()`, `totalTax()`, `totalSpent()`).

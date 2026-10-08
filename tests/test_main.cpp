@@ -426,6 +426,99 @@ static void testBulkDiscounts() {
     CHECK(!acq.canPurchase("B1", 11));            // 990 > 900
 }
 
+static void testTaxes() {
+    // --- TaxPolicy: separate print / electronic rates, rounding, validation ---
+    TaxPolicy policy(10.0, 18.0);
+    CHECK(policy.printRatePercent() == 10.0 && policy.electronicRatePercent() == 18.0);
+    Book book("B1", "T", {"A"}, "i", "P", 2020, Money::of(100));
+    ElectronicResource db("R1", "DB", "P", 2026, Money::of(10), "url",
+                          LicenseModel::AnnualSubscription, Money::of(100));
+    CHECK(policy.taxOn(book, Money::of(300)) == Money::of(30));
+    CHECK(policy.withTax(book, Money::of(300)) == Money::of(330));
+    CHECK(policy.taxOn(db, Money::of(150)) == Money::of(27));
+    CHECK(policy.withTax(db, Money::of(150)) == Money::of(177));
+    CHECK(policy.taxOn(book, Money::fromMinor(25)) == Money::fromMinor(3));  // 2.5 -> 3
+    CHECK(TaxPolicy().taxOn(book, Money::of(300)) == Money{});               // default 0%
+    CHECK_THROWS(TaxPolicy(-1.0, 0.0), std::invalid_argument);
+    CHECK_THROWS(policy.setElectronicRatePercent(-0.5), std::invalid_argument);
+
+    // Rates per kind: print = Book/Journal/Thesis, electronic = ElectronicResource/EBook/AudioBook.
+    Thesis thesis("T1", "T", "A", "U", "PhD", "S", 2024, Money::of(10));
+    EBook eb("E1", "T", {"A"}, "i", "P", 2020, Money::of(10), "url", FileFormat::PDF, false);
+    AudioBook ab("A1", "T", "P", 2020, Money::of(10), "url", "N", 60);
+    CHECK(policy.taxOn(thesis, Money::of(100)) == Money::of(10));
+    CHECK(policy.taxOn(eb, Money::of(100)) == Money::of(18));
+    CHECK(policy.taxOn(ab, Money::of(100)) == Money::of(18));
+
+    // --- AcquisitionManager: quotes, quotas and records use the post-tax cost ---
+    Catalog c;
+    c.emplace<Book>("B1", "Clean Code", std::vector<std::string>{"A"}, "i", "P", 2020,
+                    Money::of(100));
+    c.emplace<ElectronicResource>("R1", "DB", "P", 2026, Money::of(10), "url",
+                                  LicenseModel::AnnualSubscription, Money::of(100));
+    Budget b(Money::of(1000));
+    b.setQuota(ResourceCategory::Book, {10, Money::of(320)});
+    AcquisitionManager acq(c, b);
+
+    CHECK(acq.canPurchase("B1", 3));               // no tax yet: 300 <= 320
+    acq.setTaxPolicy(policy);
+    CHECK(acq.quotePreTax("B1", 3) == Money::of(300));
+    CHECK(acq.quote("B1", 3) == Money::of(330));   // post-tax
+    std::string why;
+    CHECK(!acq.canPurchase("B1", 3, &why));        // 330 > 320 spend quota
+    CHECK(why.find("spend quota") != std::string::npos);
+    CHECK_THROWS(acq.purchase("B1", 3), QuotaExceededError);
+    CHECK(acq.history().empty() && b.spent() == Money{} && c.holdings("B1") == 0);
+
+    CHECK(acq.canPurchase("B1", 2));               // 220 <= 320
+    const PurchaseRecord& rec = acq.purchase("B1", 2);
+    CHECK(rec.approved && rec.preTaxCost == Money::of(200) && rec.tax == Money::of(20) &&
+          rec.cost == Money::of(220));
+    CHECK(b.spent() == Money::of(220));            // the budget tracks post-tax money
+    CHECK(b.usageFor(ResourceCategory::Book).spent == Money::of(220));
+
+    // The overall budget is checked against the post-tax cost as well.
+    Budget tight(Money::of(105));
+    AcquisitionManager acq2(c, tight);
+    acq2.setTaxPolicy(policy);
+    CHECK(!acq2.canPurchase("B1", 1, &why));       // 110 > 105
+    CHECK(why.find("overall budget") != std::string::npos);
+    CHECK_THROWS(acq2.purchase("B1", 1), BudgetExceededError);
+
+    // Electronic items use the electronic rate; changing the policy only affects
+    // later orders.
+    const PurchaseRecord& erec = acq.purchase("R1", 5);   // 150 pre-tax at 18%
+    CHECK(erec.preTaxCost == Money::of(150) && erec.tax == Money::of(27) &&
+          erec.cost == Money::of(177));
+    acq.setTaxPolicy(TaxPolicy(0.0, 0.0));
+    CHECK(acq.purchase("R1", 5).tax == Money{});
+    CHECK(acq.history()[0].tax == Money::of(20));  // earlier record unchanged
+
+    // Totals and report show both pre-tax and post-tax figures.
+    CHECK(acq.totalPreTax() == Money::of(200 + 150 + 150));
+    CHECK(acq.totalTax() == Money::of(20 + 27));
+    CHECK(acq.totalSpent() == Money::of(220 + 177 + 150));
+    CHECK(acq.totalSpent() == acq.totalPreTax() + acq.totalTax());
+    CHECK(b.spent() == acq.totalSpent());
+    std::ostringstream os;
+    acq.printReport(os);
+    CHECK(os.str().find("Total pre-tax: 500.00") != std::string::npos);
+    CHECK(os.str().find("Total tax: 47.00") != std::string::npos);
+    CHECK(os.str().find("Total spent (post-tax): 547.00") != std::string::npos);
+
+    // processBatch rejects on the post-tax cost.
+    Catalog c3;
+    c3.emplace<Book>("B1", "T", std::vector<std::string>{"A"}, "i", "P", 2020,
+                     Money::of(100));
+    Budget b3(Money::of(1000));
+    b3.setQuota(ResourceCategory::Book, {10, Money::of(315)});
+    AcquisitionManager acq3(c3, b3);
+    acq3.setTaxPolicy(policy);
+    auto res = acq3.processBatch({{"B1", 1}, {"B1", 1}, {"B1", 1}});
+    CHECK(res[0].approved && res[1].approved && !res[2].approved);  // 330 > 315 (300 untaxed would fit)
+    CHECK(res[2].preTaxCost == Money::of(100) && res[2].cost == Money::of(110));
+}
+
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -437,6 +530,7 @@ int main() {
     testAudioBookAndThesis();
     testHardcoverSurcharge();
     testBulkDiscounts();
+    testTaxes();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }

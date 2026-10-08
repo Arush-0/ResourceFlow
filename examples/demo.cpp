@@ -157,5 +157,22 @@ int main() {
     std::cout << "Database x60 seats = " << bulkDb.costFor(60)
               << "  (seats 51-60 at half price)\n";
 
+    std::cout << "\n=== Q6: Taxes ===\n";
+    Catalog taxCatalog;
+    taxCatalog.emplace<Book>("TB1", "Clean Code", std::vector<std::string>{"Robert C. Martin"},
+                             "978-0132350884", "Prentice Hall", 2008, Money::of(450));
+    taxCatalog.emplace<ElectronicResource>("TR1", "Research Database", "Elsevier", 2026,
+                                           Money::of(100), "https://example.org/db",
+                                           LicenseModel::AnnualSubscription, Money::of(500));
+    Budget taxBudget(Money::of(5000));
+    taxBudget.setQuota(ResourceCategory::Book, {10, Money::of(1500)});
+    AcquisitionManager taxAcq(taxCatalog, taxBudget);
+    taxAcq.setTaxPolicy(TaxPolicy(12.0, 18.0));  // print 12%, electronic 18%
+    std::cout << "3 copies of TB1: pre-tax " << taxAcq.quotePreTax("TB1", 3)
+              << ", post-tax " << taxAcq.quote("TB1", 3) << "\n";
+    taxAcq.processBatch({{"TB1", 3}, {"TB1", 1}, {"TR1", 5}});
+    taxAcq.printReport(std::cout);
+    taxBudget.print(std::cout);
+
     return 0;
 }

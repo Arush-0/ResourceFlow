@@ -11,7 +11,20 @@ namespace bookmgmt {
 AcquisitionManager::AcquisitionManager(Catalog& catalog, Budget& budget)
     : catalog_(catalog), budget_(budget) {}
 
+AcquisitionManager::Price AcquisitionManager::priceFor(const Resource& r,
+                                                       int quantity) const {
+    Price p;
+    p.preTax = r.costFor(quantity);  // may throw invalid_argument
+    p.tax = taxes_.taxOn(r, p.preTax);
+    p.total = p.preTax + p.tax;
+    return p;
+}
+
 Money AcquisitionManager::quote(const std::string& id, int quantity) const {
+    return priceFor(catalog_.get(id), quantity).total;
+}
+
+Money AcquisitionManager::quotePreTax(const std::string& id, int quantity) const {
     return catalog_.get(id).costFor(quantity);
 }
 
@@ -22,7 +35,7 @@ bool AcquisitionManager::canPurchase(const std::string& id, int quantity,
         if (quantity <= 0)
             why = "quantity must be positive";
         else
-            why = budget_.check(r->category(), quantity, r->costFor(quantity));
+            why = budget_.check(r->category(), quantity, priceFor(*r, quantity).total);
     } else {
         why = "resource not found: " + id;
     }
@@ -31,21 +44,22 @@ bool AcquisitionManager::canPurchase(const std::string& id, int quantity,
 }
 
 PurchaseRecord& AcquisitionManager::record(const Resource* r, const std::string& id,
-                                           int qty, Money cost, bool approved,
+                                           int qty, Price price, bool approved,
                                            std::string reason) {
     history_.push_back(PurchaseRecord{
         nextOrderNo_++, id, r ? r->title() : std::string("(unknown)"),
-        r ? r->category() : ResourceCategory::Book, qty, cost, approved,
-        std::move(reason)});
+        r ? r->category() : ResourceCategory::Book, qty, price.total, approved,
+        std::move(reason), price.preTax, price.tax});
     return history_.back();
 }
 
 const PurchaseRecord& AcquisitionManager::purchase(const std::string& id, int quantity) {
-    const Resource& r = catalog_.get(id);        // may throw NotFoundError
-    const Money cost = r.costFor(quantity);      // may throw invalid_argument
-    budget_.commit(r.category(), quantity, cost);  // may throw quota/budget errors
+    const Resource& r = catalog_.get(id);          // may throw NotFoundError
+    const Price price = priceFor(r, quantity);     // may throw invalid_argument
+    // Quotas and the overall budget are checked against the post-tax cost.
+    budget_.commit(r.category(), quantity, price.total);  // may throw quota/budget errors
     catalog_.addHoldings(id, quantity);
-    return record(&r, id, quantity, cost, true, {});
+    return record(&r, id, quantity, price, true, {});
 }
 
 std::vector<PurchaseRecord> AcquisitionManager::processBatch(
@@ -54,21 +68,21 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
     results.reserve(reqs.size());
     for (const auto& req : reqs) {
         const Resource* r = catalog_.find(req.resourceId);
-        Money cost;
+        Price price;
         std::string why;
         if (!r) {
             why = "resource not found: " + req.resourceId;
         } else if (req.quantity <= 0) {
             why = "quantity must be positive";
         } else {
-            cost = r->costFor(req.quantity);
-            why = budget_.check(r->category(), req.quantity, cost);
+            price = priceFor(*r, req.quantity);
+            why = budget_.check(r->category(), req.quantity, price.total);
         }
 
         if (why.empty()) {
             results.push_back(purchase(req.resourceId, req.quantity));
         } else {
-            results.push_back(record(r, req.resourceId, req.quantity, cost, false, why));
+            results.push_back(record(r, req.resourceId, req.quantity, price, false, why));
         }
     }
     return results;
@@ -81,18 +95,35 @@ Money AcquisitionManager::totalSpent() const {
     return sum;
 }
 
+Money AcquisitionManager::totalPreTax() const {
+    Money sum;
+    for (const auto& rec : history_)
+        if (rec.approved) sum += rec.preTaxCost;
+    return sum;
+}
+
+Money AcquisitionManager::totalTax() const {
+    Money sum;
+    for (const auto& rec : history_)
+        if (rec.approved) sum += rec.tax;
+    return sum;
+}
+
 void AcquisitionManager::printReport(std::ostream& os) const {
     os << "Order history (" << history_.size() << " orders)\n";
     for (const auto& rec : history_) {
         os << "  #" << std::setw(3) << std::left << rec.orderNo << " "
            << (rec.approved ? "APPROVED" : "REJECTED") << "  " << std::setw(6)
-           << rec.resourceId << " x" << std::setw(3) << rec.quantity << " "
-           << std::setw(12) << std::right << rec.cost.toString() << std::left << "  "
-           << rec.title;
+           << rec.resourceId << " x" << std::setw(3) << rec.quantity << " pre-tax "
+           << std::setw(10) << std::right << rec.preTaxCost.toString() << "  tax "
+           << std::setw(9) << rec.tax.toString() << "  post-tax " << std::setw(10)
+           << rec.cost.toString() << std::left << "  " << rec.title;
         if (!rec.approved) os << "\n        reason: " << rec.reason;
         os << "\n";
     }
-    os << "Total spent: " << totalSpent() << "\n";
+    os << "Total pre-tax: " << totalPreTax() << "\n";
+    os << "Total tax: " << totalTax() << "\n";
+    os << "Total spent (post-tax): " << totalSpent() << "\n";
 }
 
 }  // namespace bookmgmt
