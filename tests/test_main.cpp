@@ -519,6 +519,90 @@ static void testTaxes() {
     CHECK(res[2].preTaxCost == Money::of(100) && res[2].cost == Money::of(110));
 }
 
+static void testTitleQuota() {
+    // --- Budget level ---
+    Budget b(Money::of(1000));
+    b.setQuota(ResourceCategory::Book, {10, Money::of(500), 2});  // at most 2 titles
+    CHECK(b.quotaFor(ResourceCategory::Book)->maxTitles == 2);
+    CHECK(b.titlesRemaining(ResourceCategory::Book) == 2);
+    b.commit(ResourceCategory::Book, 1, Money::of(10), "B1");
+    b.commit(ResourceCategory::Book, 1, Money::of(10), "B1");  // same title again: not new
+    CHECK(b.usageFor(ResourceCategory::Book).titles == 1);
+    CHECK(b.titlesRemaining(ResourceCategory::Book) == 1);
+    CHECK(b.check(ResourceCategory::Book, 1, Money::of(10), "B2").empty());
+    b.commit(ResourceCategory::Book, 1, Money::of(10), "B2");
+    CHECK(b.usageFor(ResourceCategory::Book).titles == 2);
+    CHECK(b.titlesRemaining(ResourceCategory::Book) == 0);
+
+    // A third different title is refused and nothing changes...
+    const std::string why = b.check(ResourceCategory::Book, 1, Money::of(10), "B3");
+    CHECK(why.find("title quota exceeded") != std::string::npos);
+    CHECK_THROWS(b.commit(ResourceCategory::Book, 1, Money::of(10), "B3"),
+                 QuotaExceededError);
+    CHECK(b.usageFor(ResourceCategory::Book).units == 3);
+    CHECK(b.usageFor(ResourceCategory::Book).titles == 2);
+    CHECK(b.spent() == Money::of(30));
+    // ...but the two titles already bought can still be bought again.
+    CHECK(b.check(ResourceCategory::Book, 2, Money::of(20), "B1").empty());
+    CHECK(b.check(ResourceCategory::Book, 2, Money::of(20), "B2").empty());
+
+    // The unit quota is still checked first, then spend, then titles.
+    CHECK(b.check(ResourceCategory::Book, 8, Money::of(10), "B3").find("unit quota") !=
+          std::string::npos);
+
+    // Title limits are per category; no limit means unlimited titles.
+    CHECK(b.check(ResourceCategory::EBook, 1, Money::of(10), "E1").empty());
+    CHECK(!b.titlesRemaining(ResourceCategory::EBook).has_value());
+    b.setQuota(ResourceCategory::Journal, {5, Money::of(500)});  // quota without a title limit
+    for (const char* id : {"J1", "J2", "J3", "J4"})
+        b.commit(ResourceCategory::Journal, 1, Money::of(1), id);
+    CHECK(b.usageFor(ResourceCategory::Journal).titles == 4);
+    CHECK(!b.titlesRemaining(ResourceCategory::Journal).has_value());
+
+    // Calls without a title id are not tracked (existing behaviour).
+    b.commit(ResourceCategory::Book, 1, Money::of(10));
+    CHECK(b.usageFor(ResourceCategory::Book).titles == 2);
+
+    // A limit of 0 titles blocks every purchase in the category; negatives are invalid.
+    Budget none(Money::of(100));
+    none.setQuota(ResourceCategory::Book, {5, Money::of(100), 0});
+    CHECK(!none.check(ResourceCategory::Book, 1, Money::of(1), "B1").empty());
+    CHECK_THROWS(none.setQuota(ResourceCategory::Book, {5, Money::of(100), -1}),
+                 std::invalid_argument);
+
+    // The report lists titles used/max.
+    std::ostringstream os;
+    b.print(os);
+    CHECK(os.str().find("Titles used/max") != std::string::npos);
+    CHECK(os.str().find("2/2") != std::string::npos);
+
+    // --- AcquisitionManager level ---
+    Catalog c;
+    for (const char* id : {"B1", "B2", "B3"})
+        c.emplace<Book>(id, std::string("Title ") + id, std::vector<std::string>{"A"}, "i",
+                        "P", 2020, Money::of(10));
+    c.emplace<EBook>("E1", "T", std::vector<std::string>{"A"}, "i", "P", 2020, Money::of(10),
+                     "url", FileFormat::PDF, false);
+    Budget b2(Money::of(1000));
+    b2.setQuota(ResourceCategory::Book, {50, Money::of(1000), 2});
+    AcquisitionManager acq(c, b2);
+    acq.purchase("B1", 1);
+    acq.purchase("B2", 1);
+    acq.purchase("B1", 2);                              // repeat title: approved
+    std::string reason;
+    CHECK(!acq.canPurchase("B3", 1, &reason));
+    CHECK(reason.find("title quota exceeded") != std::string::npos);
+    CHECK_THROWS(acq.purchase("B3", 1), QuotaExceededError);
+    CHECK(acq.history().size() == 3 && c.holdings("B3") == 0);
+    CHECK(acq.canPurchase("E1", 5));                    // e-books have their own category
+
+    auto res = acq.processBatch({{"B2", 1}, {"B3", 1}, {"E1", 1}});
+    CHECK(res[0].approved && !res[1].approved && res[2].approved);
+    CHECK(res[1].reason.find("title quota exceeded") != std::string::npos);
+    CHECK(b2.usageFor(ResourceCategory::Book).titles == 2);
+    CHECK(b2.usageFor(ResourceCategory::Book).units == 5);
+}
+
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -531,6 +615,7 @@ int main() {
     testHardcoverSurcharge();
     testBulkDiscounts();
     testTaxes();
+    testTitleQuota();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }

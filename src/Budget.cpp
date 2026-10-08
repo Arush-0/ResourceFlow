@@ -10,12 +10,10 @@ namespace bookmgmt {
 
 namespace {
 // Every category, in the order Budget::print() lists them.
-const ResourceCategory kAllCategories[] = { ResourceCategory::Book,
-    ResourceCategory::ElectronicResource,
-    ResourceCategory::Journal,
-    ResourceCategory::EBook,
-    ResourceCategory::Thesis
-};
+const ResourceCategory kAllCategories[] = {
+    ResourceCategory::Book,    ResourceCategory::ElectronicResource,
+    ResourceCategory::Journal, ResourceCategory::EBook,
+    ResourceCategory::Thesis};
 }
 
 Budget::Budget(Money total) : total_(total) {
@@ -23,7 +21,7 @@ Budget::Budget(Money total) : total_(total) {
 }
 
 void Budget::setQuota(ResourceCategory c, Quota q) {
-    if (q.maxUnits < 0 || q.maxSpend.isNegative())
+    if (q.maxUnits < 0 || q.maxSpend.isNegative() || (q.maxTitles && *q.maxTitles < 0))
         throw std::invalid_argument("quota limits must not be negative");
     quotas_[c] = q;
 }
@@ -37,8 +35,11 @@ std::optional<Quota> Budget::quotaFor(ResourceCategory c) const {
 }
 
 Usage Budget::usageFor(ResourceCategory c) const {
-    auto it = usage_.find(c);
-    return it == usage_.end() ? Usage{} : it->second;
+    Usage u;
+    if (auto it = usage_.find(c); it != usage_.end()) u = it->second;
+    if (auto it = titles_.find(c); it != titles_.end())
+        u.titles = static_cast<int>(it->second.size());
+    return u;
 }
 
 std::optional<int> Budget::unitsRemaining(ResourceCategory c) const {
@@ -53,8 +54,14 @@ std::optional<Money> Budget::spendRemaining(ResourceCategory c) const {
     return q->maxSpend - usageFor(c).spent;
 }
 
+std::optional<int> Budget::titlesRemaining(ResourceCategory c) const {
+    auto q = quotaFor(c);
+    if (!q || !q->maxTitles) return std::nullopt;
+    return *q->maxTitles - usageFor(c).titles;
+}
+
 Budget::Failure Budget::evaluate(ResourceCategory c, int units, Money cost,
-                                 std::string& why) const {
+                                 const std::string& resourceId, std::string& why) const {
     if (units <= 0) {
         why = "quantity must be positive";
         return Failure::BadInput;
@@ -73,6 +80,17 @@ Budget::Failure Budget::evaluate(ResourceCategory c, int units, Money cost,
               cost.toString() + ", " + left->toString() + " remaining";
         return Failure::Quota;
     }
+    // Q7: only a title not yet bought in this category counts against the limit.
+    if (auto left = titlesRemaining(c); left && !resourceId.empty()) {
+        const auto it = titles_.find(c);
+        const bool alreadyBought = it != titles_.end() && it->second.count(resourceId) > 0;
+        if (!alreadyBought && *left <= 0) {
+            why = std::string(categoryName(c)) + " title quota exceeded: '" + resourceId +
+                  "' would be a new title, " + std::to_string(*quotaFor(c)->maxTitles) +
+                  " different titles already bought";
+            return Failure::Quota;
+        }
+    }
     if (cost > remaining()) {
         why = "overall budget exceeded: cost " + cost.toString() + ", " +
               remaining().toString() + " remaining";
@@ -82,15 +100,17 @@ Budget::Failure Budget::evaluate(ResourceCategory c, int units, Money cost,
     return Failure::None;
 }
 
-std::string Budget::check(ResourceCategory c, int units, Money cost) const {
+std::string Budget::check(ResourceCategory c, int units, Money cost,
+                          const std::string& resourceId) const {
     std::string why;
-    evaluate(c, units, cost, why);
+    evaluate(c, units, cost, resourceId, why);
     return why;
 }
 
-void Budget::commit(ResourceCategory c, int units, Money cost) {
+void Budget::commit(ResourceCategory c, int units, Money cost,
+                    const std::string& resourceId) {
     std::string why;
-    switch (evaluate(c, units, cost, why)) {
+    switch (evaluate(c, units, cost, resourceId, why)) {
         case Failure::None: break;
         case Failure::BadInput: throw std::invalid_argument(why);
         case Failure::Quota: throw QuotaExceededError(why);
@@ -100,13 +120,14 @@ void Budget::commit(ResourceCategory c, int units, Money cost) {
     u.units += units;
     u.spent += cost;
     spent_ += cost;
+    if (!resourceId.empty()) titles_[c].insert(resourceId);
 }
 
 void Budget::print(std::ostream& os) const {
     os << "Budget: total " << total_ << ", spent " << spent_ << ", remaining "
        << remaining() << "\n";
     os << std::left << std::setw(22) << "  Category" << std::setw(18) << "Units used/max"
-       << "Spend used/max\n";
+       << std::setw(24) << "Spend used/max" << "Titles used/max\n";
     for (ResourceCategory c : kAllCategories) {
         const Usage u = usageFor(c);
         const auto q = quotaFor(c);
@@ -114,8 +135,11 @@ void Budget::print(std::ostream& os) const {
             std::to_string(u.units) + "/" + (q ? std::to_string(q->maxUnits) : "-");
         const std::string spend =
             u.spent.toString() + "/" + (q ? q->maxSpend.toString() : "-");
-        os << "  " << std::setw(20) << categoryName(c) << std::setw(18) << units << spend
-           << "\n";
+        const std::string titles =
+            std::to_string(u.titles) + "/" +
+            (q && q->maxTitles ? std::to_string(*q->maxTitles) : "-");
+        os << "  " << std::setw(20) << categoryName(c) << std::setw(18) << units
+           << std::setw(24) << spend << titles << "\n";
     }
 }
 

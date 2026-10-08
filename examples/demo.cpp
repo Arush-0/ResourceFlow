@@ -174,5 +174,18 @@ int main() {
     taxAcq.printReport(std::cout);
     taxBudget.print(std::cout);
 
+    std::cout << "\n=== Q7: Title quota ===\n";
+    Catalog titleCatalog;
+    for (const char* id : {"L1", "L2", "L3"})
+        titleCatalog.emplace<Book>(id, std::string("Library Book ") + id,
+                                   std::vector<std::string>{"Some Author"}, "000-0000000000",
+                                   "Press", 2020, Money::of(100));
+    Budget titleBudget(Money::of(5000));
+    titleBudget.setQuota(ResourceCategory::Book, {20, Money::of(3000), 2});  // max 2 titles
+    AcquisitionManager titleAcq(titleCatalog, titleBudget);
+    titleAcq.processBatch({{"L1", 2}, {"L2", 1}, {"L1", 3}, {"L3", 1}});
+    titleAcq.printReport(std::cout);
+    titleBudget.print(std::cout);
+
     return 0;
 }

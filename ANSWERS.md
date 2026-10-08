@@ -127,3 +127,23 @@ rejected purchases. The demo shows a purchase and quota rejection.
 - `printReport()` shows pre-tax, tax and post-tax for each order and the totals
   `Total pre-tax`, `Total tax` and `Total spent (post-tax)`
   (`totalPreTax()`, `totalTax()`, `totalSpent()`).
+
+## Q7 – Limit on different titles per category (attempted)
+- `Quota` has a new optional field `maxTitles` (default: no limit), so existing
+  `{units, spend}` quotas behave exactly as before. `setQuota` rejects a negative limit
+  with `std::invalid_argument`; a limit of 0 blocks every purchase in that category.
+- `Budget` remembers the set of distinct resource ids bought in each category.
+  A title that was already bought in the category never counts as a new title, so
+  buying more copies of it is always allowed; only a new title beyond the limit is
+  refused. The limit applies to each category separately (e.g. `EBook` and
+  `ElectronicResource` have independent limits).
+- Check order: unit quota, spend quota, title quota, then the overall budget (the
+  three original checks keep their order). A violation throws `QuotaExceededError`
+  from `commit` and changes nothing; `check` reports it as "<Category> title quota
+  exceeded: ...".
+- `check()` and `commit()` take an optional `resourceId`; calls without one (as in
+  the old API) are not tracked and exempt from the title limit. `AcquisitionManager`
+  passes the id in `canPurchase`, `purchase` and `processBatch`, so all three enforce
+  the limit and rejected batch requests record the reason.
+- `usageFor(c).titles` and `titlesRemaining(c)` expose the counts, and
+  `Budget::print()` has a new "Titles used/max" column.
