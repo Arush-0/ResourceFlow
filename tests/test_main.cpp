@@ -334,6 +334,37 @@ static void testAudioBookAndThesis() {
     CHECK(c.holdings("T1") == 2);
 }
 
+static void testHardcoverSurcharge() {
+    Book paper("B1", "T", {"A"}, "i", "P", 2020, Money::of(100));
+    Book hard("B2", "T", {"A"}, "i", "P", 2020, Money::of(100), 1, Binding::Hardcover);
+    CHECK(paper.costFor(3) == Money::of(300));          // paperback unchanged
+    CHECK(hard.costFor(1) == Money::of(120));           // 100 + 20%
+    CHECK(hard.costFor(3) == Money::of(360));
+    CHECK(hard.unitPrice() == Money::of(100));          // listed price unchanged
+    CHECK_THROWS(hard.costFor(0), std::invalid_argument);
+
+    // Rounding to the nearest minor unit (half up).
+    Book cheap("B3", "T", {"A"}, "i", "P", 2020, Money::fromMinor(1), 1, Binding::Hardcover);
+    CHECK(cheap.costFor(1) == Money::fromMinor(1));     // 1.2 -> 1
+    Book odd("B4", "T", {"A"}, "i", "P", 2020, Money::fromMinor(7), 1, Binding::Hardcover);
+    CHECK(odd.costFor(1) == Money::fromMinor(8));       // 8.4 -> 8
+
+    // Works through a Resource reference and through the budget.
+    const Resource& r = hard;
+    CHECK(r.costFor(2) == Money::of(240));
+    Catalog c;
+    c.emplace<Book>("B2", "T", std::vector<std::string>{"A"}, "i", "P", 2020,
+                    Money::of(100), 1, Binding::Hardcover);
+    Budget b(Money::of(1000));
+    b.setQuota(ResourceCategory::Book, {5, Money::of(210)});
+    AcquisitionManager acq(c, b);
+    CHECK(acq.quote("B2", 2) == Money::of(240));
+    CHECK(acq.canPurchase("B2", 1));    // 120 <= 210 spend quota
+    CHECK(!acq.canPurchase("B2", 2));   // 240 > 210 (would fit at the listed 200)
+    acq.purchase("B2", 1);
+    CHECK(b.spent() == Money::of(120));
+}
+
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -343,6 +374,7 @@ int main() {
     testJournal();
     testEBook();
     testAudioBookAndThesis();
+    testHardcoverSurcharge();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }

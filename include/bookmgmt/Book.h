@@ -22,6 +22,12 @@ public:
 
     ResourceCategory category() const override { return ResourceCategory::Book; }
 
+    // Q4: hardcover books cost 20% more than their listed unit price.
+    // Paperbacks: unitPrice * copies. Hardcovers: unitPrice * copies * 1.20,
+    // rounded to the nearest minor unit (half up).
+    static constexpr int kHardcoverSurchargePercent = 20;
+    Money costFor(int copies) const override;
+
 protected:
     void printDetails(std::ostream& os) const override;
 

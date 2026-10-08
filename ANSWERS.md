@@ -78,3 +78,15 @@ rejected purchases. The demo shows a purchase and quota rejection.
   `costFor()` returns 0 ("usually free"); a price can still be given. The university
   is stored as the Resource's publisher. It has its own `ResourceCategory::Thesis`
   (added to `categoryName()` and `kAllCategories`) because `category()` is pure virtual.
+
+## Q4 – Hardcover surcharge (attempted)
+- `Book` now overrides `costFor()`: paperbacks cost `unitPrice × copies` as before;
+  hardcovers cost `unitPrice × copies × 1.20` (`kHardcoverSurchargePercent = 20`).
+- The surcharge is computed in integer minor units and rounded half up, so `Money`
+  stays exact (no floating point). The listed `unitPrice()` is unchanged; only the
+  cost of buying is affected.
+- The base-class `Resource::costFor()` is called first, so the existing validation
+  (`copies > 0`, otherwise `std::invalid_argument`) is kept.
+- Because the cost is virtual, quotes, quota checks and the budget all see the
+  surcharged price automatically (existing hardcover items in the demo now cost 20%
+  more, as the question requires).

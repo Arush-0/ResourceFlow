@@ -136,5 +136,14 @@ int main() {
     q3Acq.purchase("T001", 2);
     q3Budget.print(std::cout);
 
+    std::cout << "\n=== Q4: Hardcover surcharge ===\n";
+    Book paperback("P1", "Clean Code", {"Robert C. Martin"}, "978-0132350884",
+                   "Prentice Hall", 2008, Money::of(450), 1, Binding::Paperback);
+    Book hardcover("H1", "Clean Code", {"Robert C. Martin"}, "978-0132350884",
+                   "Prentice Hall", 2008, Money::of(450), 1, Binding::Hardcover);
+    std::cout << "3 paperback copies = " << paperback.costFor(3) << "\n";
+    std::cout << "3 hardcover copies = " << hardcover.costFor(3)
+              << "  (20% more than 1350.00)\n";
+
     return 0;
 }
