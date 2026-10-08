@@ -45,6 +45,10 @@ public:
     // EXTENSION POINT: override for discounts, fees, tiered pricing, ...
     virtual Money costFor(int quantity) const;
 
+    // Q5: print items get 10% off when 10 or more copies are bought at once.
+    static constexpr int kPrintBulkThreshold = 10;
+    static constexpr int kPrintBulkDiscountPercent = 10;
+
     // Writes a multi-line human-readable description.
     void print(std::ostream& os) const;
     // Single-line summary, e.g. "[Book] B001  Clean Code (2008)  @ 450.00".
@@ -54,6 +58,9 @@ protected:
     // Subclasses append their own fields (one "  key: value" line each).
     virtual void printDetails(std::ostream& os) const;
     static void requirePositive(int quantity);
+    // Q5: applies the print bulk discount to `total`, the cost of `copies`
+    // copies of a print item (rounded half up to a minor unit).
+    static Money applyPrintBulkDiscount(Money total, int copies);
 
 private:
     std::string id_;

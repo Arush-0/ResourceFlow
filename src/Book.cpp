@@ -26,12 +26,14 @@ Book::Book(std::string id, std::string title, std::vector<std::string> authors,
 }
 
 Money Book::costFor(int copies) const {
-    const Money base = Resource::costFor(copies);  // validates copies > 0
-    if (binding_ != Binding::Hardcover) return base;
-    // total * (100 + 20) / 100 in integer arithmetic, rounded half up.
-    const std::int64_t scaled = base.minorUnits() * (100 + kHardcoverSurchargePercent);
-    return Money::fromMinor((scaled + 50) / 100);
+    Money total = Resource::costFor(copies);  // validates copies > 0
+    if (binding_ == Binding::Hardcover) {     // Q4: +20% for hardcovers
+        const std::int64_t scaled = total.minorUnits() * (100 + kHardcoverSurchargePercent);
+        total = Money::fromMinor((scaled + 50) / 100);
+    }
+    return applyPrintBulkDiscount(total, copies);  // Q5: -10% from 10 copies
 }
+
 
 void Book::printDetails(std::ostream& os) const {
     os << "  authors: " << joinAuthors(authors_) << "\n"

@@ -38,6 +38,12 @@ void Resource::requirePositive(int quantity) {
     if (quantity <= 0) throw std::invalid_argument("quantity must be positive");
 }
 
+Money Resource::applyPrintBulkDiscount(Money total, int copies) {
+    if (copies < kPrintBulkThreshold) return total;
+    const std::int64_t scaled = total.minorUnits() * (100 - kPrintBulkDiscountPercent);
+    return Money::fromMinor((scaled + 50) / 100);
+}
+
 Money Resource::costFor(int quantity) const {
     requirePositive(quantity);
     return unitPrice_ * quantity;

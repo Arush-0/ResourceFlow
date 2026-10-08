@@ -14,6 +14,10 @@ Thesis::Thesis(std::string id, std::string title, std::string author,
       degree_(std::move(degree)),
       supervisor_(std::move(supervisor)) {}
 
+Money Thesis::costFor(int copies) const {
+    return applyPrintBulkDiscount(Resource::costFor(copies), copies);
+}
+
 void Thesis::printDetails(std::ostream& os) const {
     os << "  author: " << author_ << "\n"
        << "  university: " << university_ << "\n"

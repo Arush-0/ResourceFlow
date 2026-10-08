@@ -234,6 +234,11 @@ static void testJournal() {
     std::ostringstream report;
     budget.print(report);
     CHECK(report.str().find("Journal") != std::string::npos);
+
+    // Q5: print bulk discount applies to journal subscriptions too.
+    CHECK(multi.costFor(9) == multi.costFor(1) * 9);    // no discount below 10
+    CHECK(multi.costFor(10) == multi.costFor(1) * 9);   // 10 copies: 10% off
+    CHECK(multi.costFor(20) == multi.costFor(1) * 18);  // 20 copies: 10% off
 }
 
 static void testEBook() {
@@ -365,6 +370,62 @@ static void testHardcoverSurcharge() {
     CHECK(b.spent() == Money::of(120));
 }
 
+static void testBulkDiscounts() {
+    // Print books: 10% off from 10 copies.
+    Book paper("B1", "T", {"A"}, "i", "P", 2020, Money::of(100));
+    CHECK(paper.costFor(9) == Money::of(900));    // no discount below 10
+    CHECK(paper.costFor(10) == Money::of(900));   // 1000 - 10%
+    CHECK(paper.costFor(20) == Money::of(1800));  // 2000 - 10%
+
+    // Hardcover surcharge (+20%) is applied first, then the bulk discount (-10%).
+    Book hard("B2", "T", {"A"}, "i", "P", 2020, Money::of(100), 1, Binding::Hardcover);
+    CHECK(hard.costFor(9) == Money::of(1080));    // 900 * 1.2
+    CHECK(hard.costFor(12) == Money::of(1296));   // 1200 * 1.2 * 0.9
+
+    // Thesis is a print item too.
+    Thesis paidThesis("T1", "T", "A", "U", "PhD", "S", 2024, Money::of(10));
+    CHECK(paidThesis.costFor(9) == Money::of(90));
+    CHECK(paidThesis.costFor(10) == Money::of(90));  // 100 - 10%
+    Thesis freeThesis("T2", "T", "A", "U", "PhD", "S", 2024);
+    CHECK(freeThesis.costFor(10) == Money{});
+
+    // Electronic resources: every seat beyond the 50th costs half price;
+    // the platform fee is charged once and is not discounted.
+    ElectronicResource e("R1", "DB", "P", 2026, Money::of(10), "url",
+                         LicenseModel::AnnualSubscription, Money::of(100));
+    CHECK(e.costFor(10) == Money::of(200));       // no print discount for seats
+    CHECK(e.costFor(49) == Money::of(590));
+    CHECK(e.costFor(50) == Money::of(600));       // 100 + 50 * 10
+    CHECK(e.costFor(51) == Money::of(605));       // 51st seat at 5
+    CHECK(e.costFor(60) == Money::of(650));       // 100 + 500 + 10 * 5
+    CHECK(e.costFor(100) == Money::of(850));      // 100 + 500 + 50 * 5
+
+    // Half-price seats are rounded to the nearest minor unit (half up).
+    ElectronicResource cheap("R2", "DB", "P", 2026, Money::fromMinor(3), "url");
+    CHECK(cheap.costFor(51) == Money::fromMinor(3 * 50 + 2));  // 1.5 -> 2
+
+    // Subclasses of ElectronicResource inherit the rule.
+    EBook eb("E1", "T", {"A"}, "i", "P", 2020, Money::of(10), "url", FileFormat::PDF,
+             false, LicenseModel::AnnualSubscription, Money::of(100));
+    CHECK(eb.costFor(60) == Money::of(650));
+    AudioBook ab("A1", "T", "P", 2020, Money::of(10), "url", "N", 60,
+                 LicenseModel::AnnualSubscription, Money::of(100));
+    CHECK(ab.costFor(60) == Money::of(650));
+    const Resource& r = eb;                       // through a base-class reference
+    CHECK(r.costFor(60) == Money::of(650));
+
+    // The discounted price is what quotes and quotas see.
+    Catalog c;
+    c.emplace<Book>("B1", "T", std::vector<std::string>{"A"}, "i", "P", 2020,
+                    Money::of(100));
+    Budget b(Money::of(5000));
+    b.setQuota(ResourceCategory::Book, {20, Money::of(900)});
+    AcquisitionManager acq(c, b);
+    CHECK(acq.quote("B1", 10) == Money::of(900));
+    CHECK(acq.canPurchase("B1", 10));             // 900 <= 900 only thanks to the discount
+    CHECK(!acq.canPurchase("B1", 11));            // 990 > 900
+}
+
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -375,6 +436,7 @@ int main() {
     testEBook();
     testAudioBookAndThesis();
     testHardcoverSurcharge();
+    testBulkDiscounts();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }

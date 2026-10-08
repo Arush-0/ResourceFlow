@@ -27,6 +27,9 @@ public:
 
     ResourceCategory category() const override { return ResourceCategory::Thesis; }
 
+    // Q5: a thesis is a print item, so the print bulk discount applies.
+    Money costFor(int copies) const override;
+
 protected:
     void printDetails(std::ostream& os) const override;
 

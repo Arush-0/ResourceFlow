@@ -145,5 +145,17 @@ int main() {
     std::cout << "3 hardcover copies = " << hardcover.costFor(3)
               << "  (20% more than 1350.00)\n";
 
+    std::cout << "\n=== Q5: Bulk discounts ===\n";
+    std::cout << "Paperback x8  = " << paperback.costFor(8) << "  (no discount)\n";
+    std::cout << "Paperback x10 = " << paperback.costFor(10) << "  (10% off 4500.00)\n";
+    std::cout << "Hardcover x10 = " << hardcover.costFor(10)
+              << "  (+20% surcharge, then 10% off)\n";
+    ElectronicResource bulkDb("R900", "Research Database", "Elsevier", 2026,
+                              Money::of(100), "https://example.org/db",
+                              LicenseModel::AnnualSubscription, Money::of(500));
+    std::cout << "Database x50 seats = " << bulkDb.costFor(50) << "\n";
+    std::cout << "Database x60 seats = " << bulkDb.costFor(60)
+              << "  (seats 51-60 at half price)\n";
+
     return 0;
 }

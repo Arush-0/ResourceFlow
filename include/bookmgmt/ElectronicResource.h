@@ -10,7 +10,8 @@ enum class LicenseModel { Perpetual, AnnualSubscription };
 
 // An online resource licensed per concurrent-user seat (databases, e-journal
 // packages, software, ...). unitPrice = price per seat.
-// costFor(seats) = platformFee + unitPrice * seats.
+// costFor(seats) = platformFee + unitPrice * seats, except that every seat beyond
+// the 50th costs half price (Q5).
 class ElectronicResource : public Resource {
 public:
     ElectronicResource(std::string id, std::string title, std::string publisher,
@@ -27,6 +28,11 @@ public:
     }
     bool isDigital() const override { return true; }
     Money costFor(int seats) const override;
+
+    // Q5: every seat beyond the 50th costs half price (the platform fee is
+    // charged once and is not discounted).
+    static constexpr int kFullPriceSeats = 50;
+    static constexpr int kExtraSeatPricePercent = 50;
 
 protected:
     void printDetails(std::ostream& os) const override;

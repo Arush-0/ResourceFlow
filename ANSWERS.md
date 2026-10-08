@@ -90,3 +90,19 @@ rejected purchases. The demo shows a purchase and quota rejection.
 - Because the cost is virtual, quotes, quota checks and the budget all see the
   surcharged price automatically (existing hardcover items in the demo now cost 20%
   more, as the question requires).
+
+## Q5 – Bulk discounts (attempted)
+- **Print items** (`Book`, `Journal`, and `Thesis`, which is also a print item) get 10%
+  off the total when 10 or more copies are bought at once. The rule lives in one
+  helper, `Resource::applyPrintBulkDiscount()`, so it is not repeated in each class
+  (constants `kPrintBulkThreshold = 10`, `kPrintBulkDiscountPercent = 10`).
+- For a hardcover `Book`, the 20% surcharge (Q4) is applied first and the bulk discount
+  is applied to the surcharged total. For a `Journal` the discount applies to the whole
+  subscription cost (copies × annual price × years).
+- **Electronic resources:** the first 50 seats cost the full unit price and every seat
+  beyond the 50th costs half price (`kFullPriceSeats = 50`, `kExtraSeatPricePercent =
+  50`). The platform fee is charged once and is not discounted. `EBook` and `AudioBook`
+  inherit this from `ElectronicResource` without any extra code.
+- All arithmetic is done in integer minor units and rounded half up, so `Money` stays
+  exact. Because `costFor()` is virtual, quotes, quota checks and the budget all use the
+  discounted price automatically.
