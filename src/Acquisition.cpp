@@ -89,6 +89,37 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
     return results;
 }
 
+const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
+    const PurchaseRecord* found = nullptr;
+    for (const auto& rec : history_)
+        if (rec.orderNo == orderNo) found = &rec;
+    if (!found) throw std::invalid_argument("order #" + std::to_string(orderNo) + " does not exist");
+    const PurchaseRecord orig = *found;  // copy: record() below grows the history
+    if (orig.isCancellation)
+        throw std::invalid_argument("order #" + std::to_string(orderNo) + " is a cancellation");
+    if (!orig.approved)
+        throw std::invalid_argument("order #" + std::to_string(orderNo) +
+                                    " was rejected and cannot be cancelled");
+    if (isCancelled(orderNo))
+        throw std::invalid_argument("order #" + std::to_string(orderNo) + " is already cancelled");
+
+    // Validate everything that can fail before changing anything.
+    if (catalog_.holdings(orig.resourceId) < orig.quantity)  // may throw NotFoundError
+        throw std::invalid_argument("holdings of " + orig.resourceId +
+                                    " are lower than the cancelled quantity");
+    budget_.refund(orig.category, orig.quantity, orig.cost, orig.resourceId);
+    catalog_.addHoldings(orig.resourceId, -orig.quantity);
+
+    const Price negated{Money{} - orig.preTaxCost, Money{} - orig.tax, Money{} - orig.cost};
+    PurchaseRecord& c = record(catalog_.find(orig.resourceId), orig.resourceId,
+                               -orig.quantity, negated, true,
+                               "cancellation of order #" + std::to_string(orderNo));
+    c.isCancellation = true;
+    c.cancelsOrderNo = orderNo;
+    cancelledBy_[orderNo] = c.orderNo;
+    return c;
+}
+
 Money AcquisitionManager::totalSpent() const {
     Money sum;
     for (const auto& rec : history_)
@@ -113,12 +144,17 @@ Money AcquisitionManager::totalTax() const {
 void AcquisitionManager::printReport(std::ostream& os) const {
     os << "Order history (" << history_.size() << " orders)\n";
     for (const auto& rec : history_) {
-        os << "  #" << std::setw(3) << std::left << rec.orderNo << " "
-           << (rec.approved ? "APPROVED" : "REJECTED") << "  " << std::setw(6)
-           << rec.resourceId << " x" << std::setw(3) << rec.quantity << " pre-tax "
-           << std::setw(10) << std::right << rec.preTaxCost.toString() << "  tax "
-           << std::setw(9) << rec.tax.toString() << "  post-tax " << std::setw(10)
-           << rec.cost.toString() << std::left << "  " << rec.title;
+        const char* status = !rec.approved ? "REJECTED"
+                             : rec.isCancellation ? "CANCELLATION" : "APPROVED";
+        os << "  #" << std::setw(3) << std::left << rec.orderNo << " " << std::setw(12)
+           << status << " " << std::setw(6) << rec.resourceId << " x" << std::setw(3)
+           << rec.quantity << " pre-tax " << std::setw(10) << std::right
+           << rec.preTaxCost.toString() << "  tax " << std::setw(9) << rec.tax.toString()
+           << "  post-tax " << std::setw(10) << rec.cost.toString() << std::left << "  "
+           << rec.title;
+        if (rec.isCancellation) os << "  [cancels #" << rec.cancelsOrderNo << "]";
+        if (auto it = cancelledBy_.find(rec.orderNo); it != cancelledBy_.end())
+            os << "  [cancelled by #" << it->second << "]";
         if (!rec.approved) os << "\n        reason: " << rec.reason;
         os << "\n";
     }
@@ -126,5 +162,6 @@ void AcquisitionManager::printReport(std::ostream& os) const {
     os << "Total tax: " << totalTax() << "\n";
     os << "Total spent (post-tax): " << totalSpent() << "\n";
 }
+
 
 }  // namespace bookmgmt

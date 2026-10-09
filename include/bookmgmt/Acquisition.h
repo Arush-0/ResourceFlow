@@ -3,6 +3,7 @@
 // Budget's quotas, updating Catalog holdings and keeping an order history.
 
 #include <iosfwd>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,11 @@ struct PurchaseRecord {
     std::string reason;  // why it was rejected; empty if approved
     Money preTaxCost;    // Q6: cost before tax (cost == preTaxCost + tax)
     Money tax;           // Q6: tax charged on preTaxCost
+    // Q8: a cancellation record has isCancellation == true and refers to the
+    // order it cancels. Its quantity and amounts are the negatives of that
+    // order's, so totals over the history net out.
+    bool isCancellation = false;
+    int cancelsOrderNo = 0;
 };
 
 class AcquisitionManager {
@@ -60,6 +66,14 @@ public:
     std::vector<PurchaseRecord> processBatch(const std::vector<PurchaseRequest>& reqs);
 
     const std::vector<PurchaseRecord>& history() const { return history_; }
+
+    // Q8: cancels an approved order. Refunds the budget and the category quota
+    // usage (exactly what was charged, tax included), reduces the holdings and
+    // appends a separate cancellation record; the original record stays in the
+    // history unchanged. Throws std::invalid_argument if the order does not
+    // exist, was rejected, is itself a cancellation, or was already cancelled.
+    const PurchaseRecord& cancel(int orderNo);
+    bool isCancelled(int orderNo) const { return cancelledBy_.count(orderNo) > 0; }
     Money totalSpent() const;    // post-tax total of approved orders
     Money totalPreTax() const;   // Q6: pre-tax total of approved orders
     Money totalTax() const;      // Q6: tax paid on approved orders
@@ -82,6 +96,7 @@ private:
     TaxPolicy taxes_;
     std::vector<PurchaseRecord> history_;
     int nextOrderNo_ = 1;
+    std::map<int, int> cancelledBy_;  // Q8: order number -> its cancellation order number
 };
 
 }  // namespace bookmgmt

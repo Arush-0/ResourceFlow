@@ -187,5 +187,22 @@ int main() {
     titleAcq.printReport(std::cout);
     titleBudget.print(std::cout);
 
+    std::cout << "\n=== Q8: Cancellation ===\n";
+    Catalog cancelCatalog;
+    cancelCatalog.emplace<Book>("K1", "Clean Code", std::vector<std::string>{"Robert C. Martin"},
+                                "978-0132350884", "Prentice Hall", 2008, Money::of(450));
+    Budget cancelBudget(Money::of(5000));
+    cancelBudget.setQuota(ResourceCategory::Book, {5, Money::of(2000)});
+    AcquisitionManager cancelAcq(cancelCatalog, cancelBudget);
+    cancelAcq.setTaxPolicy(TaxPolicy(10.0, 0.0));
+    cancelAcq.purchase("K1", 3);
+    std::cout << "After buying 3: holdings " << cancelCatalog.holdings("K1") << ", spent "
+              << cancelBudget.spent() << "\n";
+    cancelAcq.cancel(1);
+    std::cout << "After cancelling order #1: holdings " << cancelCatalog.holdings("K1")
+              << ", spent " << cancelBudget.spent() << "\n";
+    cancelAcq.printReport(std::cout);
+    cancelBudget.print(std::cout);
+
     return 0;
 }

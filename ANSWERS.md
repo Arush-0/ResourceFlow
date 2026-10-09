@@ -147,3 +147,25 @@ rejected purchases. The demo shows a purchase and quota rejection.
   the limit and rejected batch requests record the reason.
 - `usageFor(c).titles` and `titlesRemaining(c)` expose the counts, and
   `Budget::print()` has a new "Titles used/max" column.
+
+## Q8 – Cancellation (attempted)
+- `AcquisitionManager::cancel(orderNo)` cancels an approved order and returns the new
+  cancellation record. It throws `std::invalid_argument` (changing nothing) if the
+  order does not exist, was rejected, is itself a cancellation, or was already
+  cancelled.
+- **History:** the original record is kept unchanged. A separate record is appended
+  with `isCancellation = true` and `cancelsOrderNo`; its quantity and amounts are the
+  negatives of the original's, so `totalSpent()`, `totalPreTax()` and `totalTax()` net
+  out and always equal the budget's figures. `isCancelled(orderNo)` tells whether an
+  order has been cancelled, and `printReport()` marks both records
+  (`CANCELLATION [cancels #N]` / `[cancelled by #M]`).
+- **Refund:** the amount refunded is the cost stored in the original record, so tax,
+  surcharges and discounts are returned exactly even if the tax policy has changed
+  since. The new `Budget::refund()` is the exact reverse of `commit()`: it returns the
+  units, spend and overall budget, and throws `std::invalid_argument` (changing
+  nothing) if more is refunded than was recorded.
+- **Title quota (Q7):** `Budget` now counts units per title, so cancelling the last
+  units of a title frees a title slot, while cancelling only part of a title's
+  purchases keeps the title counted.
+- **Holdings** are reduced by the cancelled quantity. Everything that can fail
+  (order checks, holdings, refund) is validated before any state is changed.

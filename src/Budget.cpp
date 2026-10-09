@@ -120,7 +120,34 @@ void Budget::commit(ResourceCategory c, int units, Money cost,
     u.units += units;
     u.spent += cost;
     spent_ += cost;
-    if (!resourceId.empty()) titles_[c].insert(resourceId);
+    if (!resourceId.empty()) titles_[c][resourceId] += units;
+}
+
+void Budget::refund(ResourceCategory c, int units, Money cost,
+                    const std::string& resourceId) {
+    if (units <= 0) throw std::invalid_argument("refund: quantity must be positive");
+    if (cost.isNegative()) throw std::invalid_argument("refund: cost must not be negative");
+    const Usage u = usageFor(c);
+    if (units > u.units || cost > u.spent || cost > spent_)
+        throw std::invalid_argument("refund exceeds what was recorded for " +
+                                    std::string(categoryName(c)));
+    auto titleIt = titles_.find(c);
+    std::map<std::string, int>::iterator unitsIt;
+    if (!resourceId.empty()) {
+        if (titleIt == titles_.end() || (unitsIt = titleIt->second.find(resourceId)) ==
+                                            titleIt->second.end() ||
+            unitsIt->second < units)
+            throw std::invalid_argument("refund exceeds what was recorded for title " +
+                                        resourceId);
+    }
+    // All checks passed: apply the refund.
+    usage_[c].units -= units;
+    usage_[c].spent -= cost;
+    spent_ -= cost;
+    if (!resourceId.empty()) {
+        unitsIt->second -= units;
+        if (unitsIt->second == 0) titleIt->second.erase(unitsIt);  // frees a title slot
+    }
 }
 
 void Budget::print(std::ostream& os) const {

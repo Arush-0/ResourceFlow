@@ -64,6 +64,13 @@ public:
     void commit(ResourceCategory c, int units, Money cost,
                 const std::string& resourceId = {});
 
+    // Q8: exact reverse of commit(): gives back the units, spend and overall
+    // budget of an earlier purchase, and frees a title slot when the last units
+    // bought of that title are refunded. Throws std::invalid_argument (and changes
+    // nothing) if more is refunded than was recorded.
+    void refund(ResourceCategory c, int units, Money cost,
+                const std::string& resourceId = {});
+
     void print(std::ostream& os) const;
 
 private:
@@ -75,7 +82,7 @@ private:
     Money spent_;
     std::map<ResourceCategory, Quota> quotas_;
     std::map<ResourceCategory, Usage> usage_;
-    std::map<ResourceCategory, std::set<std::string>> titles_;  // Q7: distinct titles bought
+    std::map<ResourceCategory, std::map<std::string, int>> titles_;  // Q7/Q8: units bought per title
 };
 
 }  // namespace bookmgmt
