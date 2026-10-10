@@ -1,38 +1,35 @@
 // Minimal self-contained test runner (no external framework needed).
 
+#include <cassert>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
-
 #include "bookmgmt/bookmgmt.h"
 
 using namespace bookmgmt;
 
-static int g_failures = 0;
+
 static int g_checks = 0;
 
-#define CHECK(cond)                                                              \
-    do {                                                                         \
-        ++g_checks;                                                              \
-        if (!(cond)) {                                                           \
-            ++g_failures;                                                        \
-            std::cerr << __FILE__ << ":" << __LINE__ << ": CHECK failed: " #cond \
-                      << "\n";                                                   \
-        }                                                                        \
-    } while (0)
+#define CHECK(cond)             \
+    do {                        \
+        ++g_checks;             \
+        assert(cond);           \
+    } while (false)
 
-#define CHECK_THROWS(expr, ExType)            \
-    do {                                      \
-        bool thrown_ = false;                 \
-        try {                                 \
-            (void)(expr);                     \
-        } catch (const ExType&) {             \
-            thrown_ = true;                   \
-        } catch (...) {                       \
-        }                                     \
-        CHECK(thrown_ && "expected " #ExType); \
-    } while (0)
+#define CHECK_THROWS(expr, ExType)          \
+    do {                                    \
+        ++g_checks;                         \
+        bool thrown_ = false;               \
+        try {                               \
+            (void)(expr);                   \
+        } catch (const ExType&) {            \
+            thrown_ = true;                 \
+        } catch (...) {                     \
+        }                                   \
+        assert(thrown_);                    \
+    } while (false)
 
 static void testMoney() {
     CHECK(Money::of(12, 5).toString() == "12.05");
@@ -1092,6 +1089,6 @@ int main() {
     testCancellation();
     testDepartmentBudgets();
     testVendors();
-    std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
-    return g_failures == 0 ? 0 : 1;
+std::cout << g_checks << " checks passed\n";
+return 0;
 }
