@@ -214,3 +214,24 @@ The implementation successfully maintains independent budgets and quotas for dif
 - **Demo:** A budget of ₹10,000 with ₹6,000 spent has ₹4,000 unspent. Carrying forward 50% creates a next-year budget of ₹2,000.
 
 **Result:** All 316 checks passed, and the demo compiled and ran successfully.
+
+## Q11. All-or-Nothing Batch Processing
+
+### Objective
+Add an option to `processBatch()` so that if any request in a batch would be rejected, no purchase from that batch is made.
+
+### Implementation
+1. **Optional mode:** Added the `allOrNothing` parameter to `processBatch()`, defaulting to `false`. Existing calls continue to process requests independently.
+2. **Pre-validation:** In all-or-nothing mode, requests are checked in order using copies of the registered department budgets.
+3. **Cumulative validation:** Each valid simulated request is committed to the corresponding budget copy. This accounts for earlier requests in the same batch, including category quotas, spending quotas, title quotas, and the overall budget.
+4. **Abort on failure:** If any request fails validation, every request in the batch is recorded as rejected. No real budget is changed and no catalogue holdings are added.
+5. **Successful batch:** If every request passes validation, the original processing logic executes and all requests are purchased.
+6. **Backward compatibility:** The default mode retains the existing independent approval or rejection behavior.
+
+### Testing
+Added `testAtomicBatch()` to verify that a failed atomic batch changes neither budget spending, quota usage, nor catalogue holdings; a valid atomic batch succeeds; and the original independent mode remains available.
+
+Added a Q11 demonstration in `examples/demo.cpp` showing that a batch exceeding its spending quota is entirely rejected without changing spending or holdings.
+
+### Result
+The implementation and Q11 tests compile successfully. The test suite reports 334/334 checks passed before the demo and documentation updates.

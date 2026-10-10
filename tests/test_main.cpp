@@ -195,6 +195,57 @@ static void testAcquisition() {
     CHECK(acq.history().size() == 6);
 }
 
+static void testAtomicBatch() {
+    Catalog catalog;
+    catalog.emplace<Book>(
+        "B1", "Book", std::vector<std::string>{"A"},
+        "i", "P", 2020, Money::of(100));
+
+    Budget budget(Money::of(1000));
+    budget.setQuota(ResourceCategory::Book, {5, Money::of(250)});
+
+    AcquisitionManager acq(catalog, budget);
+
+    // Q11: One request exceeds the cumulative spending quota.
+    const auto rejected = acq.processBatch({
+        {"B1", 1},
+        {"B1", 2}
+    }, true);
+
+    CHECK(rejected.size() == 2);
+    CHECK(!rejected[0].approved);
+    CHECK(!rejected[1].approved);
+    CHECK(rejected[1].reason.find("quota") != std::string::npos);
+    CHECK(budget.spent() == Money{});
+    CHECK(budget.usageFor(ResourceCategory::Book).units == 0);
+    CHECK(catalog.holdings("B1") == 0);
+
+    // A valid atomic batch should buy every request.
+    const auto approved = acq.processBatch({
+        {"B1", 1},
+        {"B1", 1}
+    }, true);
+
+    CHECK(approved.size() == 2);
+    CHECK(approved[0].approved);
+    CHECK(approved[1].approved);
+    CHECK(budget.spent() == Money::of(200));
+    CHECK(budget.usageFor(ResourceCategory::Book).units == 2);
+    CHECK(catalog.holdings("B1") == 2);
+
+// The original one-argument behavior remains independent per request.
+const auto independent = acq.processBatch({
+    {"B1", 1},
+    {"B1", 2}
+});
+
+CHECK(independent.size() == 2);
+CHECK(!independent[0].approved);
+CHECK(!independent[1].approved);
+CHECK(budget.spent() == Money::of(200));
+CHECK(catalog.holdings("B1") == 2);
+}
+
 static void testJournal() {
     Journal j("J1", "Computing Research", "1234-5678",
               "University Press", 2026, Money::of(500), 12);
@@ -805,6 +856,7 @@ int main() {
     testBudget();
     testBudgetRollover();
     testAcquisition();
+    testAtomicBatch();
     testJournal();
     testEBook();
     testAudioBookAndThesis();

@@ -65,7 +65,11 @@ public:
     // Processes requests in order; each is approved or rejected on its own
     // (never throws for a rejected request). Every outcome is recorded.
     // EXTENSION POINT: priority ordering, all-or-nothing batches, ...
-    std::vector<PurchaseRecord> processBatch(const std::vector<PurchaseRequest>& reqs);
+// Processes requests independently by default.
+// If allOrNothing is true, reject the entire batch if any request fails.
+std::vector<PurchaseRecord> processBatch(
+    const std::vector<PurchaseRequest>& reqs,
+    bool allOrNothing = false);
 
     const std::vector<PurchaseRecord>& history() const { return history_; }
 

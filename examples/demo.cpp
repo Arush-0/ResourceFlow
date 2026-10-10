@@ -256,5 +256,35 @@ int main() {
     std::cout << "\nNext year's budget (50% of unspent amount carried forward):\n";
     nextYear.print(std::cout);
 
+
+    std::cout << "\n=== Q11: All-or-nothing batch processing ===\n";
+
+    Catalog atomicCatalog;
+    atomicCatalog.emplace<Book>(
+        "A1", "Atomic Batch Book", std::vector<std::string>{"Author"},
+        "111-1111111111", "Press", 2026, Money::of(100));
+
+    Budget atomicBudget(Money::of(1000));
+    atomicBudget.setQuota(ResourceCategory::Book, {5, Money::of(250)});
+
+    AcquisitionManager atomicAcq(atomicCatalog, atomicBudget);
+
+    std::cout << "Before batch: spent " << atomicBudget.spent()
+              << ", holdings " << atomicCatalog.holdings("A1") << "\n";
+
+    const auto atomicResults = atomicAcq.processBatch({
+        {"A1", 1},
+        {"A1", 2}
+    }, true);
+
+    for (const auto& result : atomicResults) {
+        std::cout << (result.approved ? "APPROVED" : "REJECTED")
+                  << ": " << result.reason << "\n";
+    }
+
+    std::cout << "After rejected batch: spent " << atomicBudget.spent()
+              << ", holdings " << atomicCatalog.holdings("A1") << "\n";
+
+
     return 0;
 }

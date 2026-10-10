@@ -136,8 +136,86 @@ const PurchaseRecord& AcquisitionManager::purchase(
 
 
 
+
 std::vector<PurchaseRecord> AcquisitionManager::processBatch(
-    const std::vector<PurchaseRequest>& reqs) {
+    const std::vector<PurchaseRequest>& reqs, bool allOrNothing) {
+    // Q11: Validate the entire batch using copies of the real budgets.
+    // The real budgets and catalogue are untouched during this check.
+    if (allOrNothing) {
+        std::map<std::string, Budget> simulatedBudgets;
+
+        for (const auto& [name, budget] : departments_) {
+            simulatedBudgets.emplace(name, *budget);
+        }
+
+        std::size_t failedIndex = reqs.size();
+        std::string failureReason;
+
+        for (std::size_t i = 0; i < reqs.size(); ++i) {
+            const auto& req = reqs[i];
+            const Resource* r = catalog_.find(req.resourceId);
+            std::string why;
+
+            const auto dept = simulatedBudgets.find(req.department);
+
+            if (dept == simulatedBudgets.end()) {
+                why = "unknown department: " + req.department;
+            } else if (!r) {
+                why = "resource not found: " + req.resourceId;
+            } else if (req.quantity <= 0) {
+                why = "quantity must be positive";
+            } else {
+                const Price price = priceFor(*r, req.quantity);
+                why = dept->second.check(
+                    r->category(), req.quantity, price.total, req.resourceId);
+
+                if (why.empty()) {
+                    dept->second.commit(
+                        r->category(), req.quantity, price.total, req.resourceId);
+                }
+            }
+
+            if (!why.empty()) {
+                failedIndex = i;
+                failureReason = why;
+                break;
+            }
+        }
+
+        // One rejection aborts the whole batch.
+        if (failedIndex != reqs.size()) {
+            std::vector<PurchaseRecord> results;
+            results.reserve(reqs.size());
+
+            for (std::size_t i = 0; i < reqs.size(); ++i) {
+                const auto& req = reqs[i];
+                const Resource* r = catalog_.find(req.resourceId);
+                Price price{};
+
+                if (r && req.quantity > 0) {
+                    price = priceFor(*r, req.quantity);
+                }
+
+                std::string why;
+                if (i == failedIndex) {
+                    why = failureReason;
+                } else {
+                    why = "batch aborted because request " +
+                          std::to_string(failedIndex + 1) +
+                          " was rejected: " + failureReason;
+                }
+
+                PurchaseRecord& rec = record(
+                    r, req.resourceId, req.quantity, price, false, why);
+                rec.department = req.department;
+                results.push_back(rec);
+            }
+
+            return results;
+        }
+    }
+
+    // Original behavior: process each request independently.
     std::vector<PurchaseRecord> results;
     results.reserve(reqs.size());
 
@@ -173,6 +251,7 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
 
     return results;
 }
+
 
 
 const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
