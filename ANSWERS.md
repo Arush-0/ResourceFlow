@@ -169,3 +169,32 @@ rejected purchases. The demo shows a purchase and quota rejection.
   purchases keeps the title counted.
 - **Holdings** are reduced by the cancelled quantity. Everything that can fail
   (order checks, holdings, refund) is validated before any state is changed.
+
+
+## Q9. Department Budgets
+
+### Objective
+To maintain a separate budget and quotas for each department, such as Computer Science and Physics, and ensure that every purchase request is charged to the department specified in the request.
+
+### Implementation
+1. **Department-specific budgets:** Added support for registering departments with their own `Budget` objects using `addDepartment()`. Each department maintains its own total budget, spending limits, and category-wise quotas.
+
+2. **Department identification:** Added a `department` field to `PurchaseRequest` and `PurchaseRecord`. This identifies which department is responsible for a purchase and records the department in the purchase history.
+
+3. **Department-aware purchase validation:** Implemented an overloaded `canPurchase()` method that checks whether the requested department exists and whether the purchase satisfies its budget and quota restrictions.
+
+4. **Department-specific purchases:** Implemented `purchase(department, id, quantity)` to charge the purchase cost to the selected department's budget and update the resource holdings.
+
+5. **Batch processing:** Updated `processBatch()` to process each request using the budget and quotas of the department specified in that request. If a department is unknown or its budget or quotas are exceeded, the request is rejected with an appropriate reason.
+
+6. **Cancellation and refunds:** Updated the cancellation mechanism so that the refund is returned to the original purchasing department. The cancellation record also retains the original department name.
+
+7. **Backward compatibility:** Preserved the existing purchase operations by retaining the `Default` department, which uses the original budget.
+
+### Testing
+Added `testDepartmentBudgets()` in `tests/test_main.cpp` to verify independent department spending, quota enforcement, batch purchase processing, rejection of unknown departments, and correct department-specific refunds and cancellation records.
+
+Added a Q9 demonstration in `examples/demo.cpp` using Computer Science and Physics departments with different budgets and quotas.
+
+### Result
+The implementation successfully maintains independent budgets and quotas for different departments. Purchases are charged to the correct department, rejected requests do not increase spending, and cancellations refund the original department correctly. All **304 test checks passed** after implementing Q9.
