@@ -9,8 +9,37 @@
 namespace bookmgmt {
 
 AcquisitionManager::AcquisitionManager(Catalog& catalog, Budget& budget)
-    : catalog_(catalog), budget_(budget) {}
+    : catalog_(catalog), budget_(budget) {
+    departments_.emplace("Default", &budget_);
+}
+void AcquisitionManager::addDepartment(const std::string& name, Budget& budget) {
+    if (name.empty()) {
+        throw std::invalid_argument("department name cannot be empty");
+    }
 
+    if (departments_.count(name) != 0) {
+        throw std::invalid_argument("department already exists: " + name);
+    }
+
+    departments_.emplace(name, &budget);
+}
+
+Budget& AcquisitionManager::departmentBudget(const std::string& department) {
+    const auto it = departments_.find(department);
+    if (it == departments_.end()) {
+        throw std::invalid_argument("unknown department: " + department);
+    }
+    return *it->second;
+}
+
+const Budget& AcquisitionManager::departmentBudget(
+    const std::string& department) const {
+    const auto it = departments_.find(department);
+    if (it == departments_.end()) {
+        throw std::invalid_argument("unknown department: " + department);
+    }
+    return *it->second;
+}
 AcquisitionManager::Price AcquisitionManager::priceFor(const Resource& r,
                                                        int quantity) const {
     Price p;
@@ -43,15 +72,43 @@ bool AcquisitionManager::canPurchase(const std::string& id, int quantity,
     return why.empty();
 }
 
+bool AcquisitionManager::canPurchase(const std::string& department,
+                                     const std::string& id, int quantity,
+                                     std::string* reason) const {
+    std::string why;
+
+    const auto dept = departments_.find(department);
+    if (dept == departments_.end()) {
+        why = "unknown department: " + department;
+    } else if (const Resource* r = catalog_.find(id)) {
+        if (quantity <= 0) {
+            why = "quantity must be positive";
+        } else {
+            why = dept->second->check(
+                r->category(), quantity, priceFor(*r, quantity).total, id);
+        }
+    } else {
+        why = "resource not found: " + id;
+    }
+
+    if (reason) {
+        *reason = why;
+    }
+    return why.empty();
+}
+
+
 PurchaseRecord& AcquisitionManager::record(const Resource* r, const std::string& id,
                                            int qty, Price price, bool approved,
                                            std::string reason) {
-    history_.push_back(PurchaseRecord{
+        history_.push_back(PurchaseRecord{
         nextOrderNo_++, id, r ? r->title() : std::string("(unknown)"),
         r ? r->category() : ResourceCategory::Book, qty, price.total, approved,
         std::move(reason), price.preTax, price.tax});
+
+    history_.back().department = "Default";
     return history_.back();
-}
+    }
 
 const PurchaseRecord& AcquisitionManager::purchase(const std::string& id, int quantity) {
     const Resource& r = catalog_.get(id);          // may throw NotFoundError
@@ -62,32 +119,61 @@ const PurchaseRecord& AcquisitionManager::purchase(const std::string& id, int qu
     return record(&r, id, quantity, price, true, {});
 }
 
+
+const PurchaseRecord& AcquisitionManager::purchase(
+    const std::string& department, const std::string& id, int quantity) {
+    Budget& budget = departmentBudget(department);
+    const Resource& r = catalog_.get(id);
+    const Price price = priceFor(r, quantity);
+
+    budget.commit(r.category(), quantity, price.total, id);
+    catalog_.addHoldings(id, quantity);
+
+    PurchaseRecord& rec = record(&r, id, quantity, price, true, {});
+    rec.department = department;
+    return rec;
+}
+
+
+
 std::vector<PurchaseRecord> AcquisitionManager::processBatch(
     const std::vector<PurchaseRequest>& reqs) {
     std::vector<PurchaseRecord> results;
     results.reserve(reqs.size());
+
     for (const auto& req : reqs) {
         const Resource* r = catalog_.find(req.resourceId);
-        Price price;
+        Price price{};
         std::string why;
-        if (!r) {
+
+        const auto dept = departments_.find(req.department);
+
+        if (dept == departments_.end()) {
+            why = "unknown department: " + req.department;
+        } else if (!r) {
             why = "resource not found: " + req.resourceId;
         } else if (req.quantity <= 0) {
             why = "quantity must be positive";
         } else {
             price = priceFor(*r, req.quantity);
-            why = budget_.check(r->category(), req.quantity, price.total,
-                                 req.resourceId);
+            why = dept->second->check(
+                r->category(), req.quantity, price.total, req.resourceId);
         }
 
         if (why.empty()) {
-            results.push_back(purchase(req.resourceId, req.quantity));
+            results.push_back(purchase(
+                req.department, req.resourceId, req.quantity));
         } else {
-            results.push_back(record(r, req.resourceId, req.quantity, price, false, why));
+            PurchaseRecord& rec = record(
+                r, req.resourceId, req.quantity, price, false, why);
+            rec.department = req.department;
+            results.push_back(rec);
         }
     }
+
     return results;
 }
+
 
 const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
     const PurchaseRecord* found = nullptr;
@@ -107,13 +193,15 @@ const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
     if (catalog_.holdings(orig.resourceId) < orig.quantity)  // may throw NotFoundError
         throw std::invalid_argument("holdings of " + orig.resourceId +
                                     " are lower than the cancelled quantity");
-    budget_.refund(orig.category, orig.quantity, orig.cost, orig.resourceId);
+    departmentBudget(orig.department).refund(
+    orig.category, orig.quantity, orig.cost, orig.resourceId);
     catalog_.addHoldings(orig.resourceId, -orig.quantity);
 
     const Price negated{Money{} - orig.preTaxCost, Money{} - orig.tax, Money{} - orig.cost};
     PurchaseRecord& c = record(catalog_.find(orig.resourceId), orig.resourceId,
                                -orig.quantity, negated, true,
                                "cancellation of order #" + std::to_string(orderNo));
+    c.department=orig.department;
     c.isCancellation = true;
     c.cancelsOrderNo = orderNo;
     cancelledBy_[orderNo] = c.orderNo;

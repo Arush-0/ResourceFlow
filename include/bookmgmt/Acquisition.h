@@ -16,6 +16,7 @@ namespace bookmgmt {
 struct PurchaseRequest {
     std::string resourceId;
     int quantity;  // copies for print, seats for electronic
+    std::string department = "Default";
 };
 
 struct PurchaseRecord {
@@ -34,6 +35,7 @@ struct PurchaseRecord {
     // order's, so totals over the history net out.
     bool isCancellation = false;
     int cancelsOrderNo = 0;
+    std::string department = "Default";
 };
 
 class AcquisitionManager {
@@ -78,6 +80,19 @@ public:
     Money totalPreTax() const;   // Q6: pre-tax total of approved orders
     Money totalTax() const;      // Q6: tax paid on approved orders
 
+        // Q9: Register a department with its independent budget and quotas.
+    void addDepartment(const std::string& name, Budget& budget);
+
+    // Q9: Department-aware purchase operations.
+    bool canPurchase(const std::string& department,
+                     const std::string& id, int quantity,
+                     std::string* reason = nullptr) const;
+
+    const PurchaseRecord& purchase(const std::string& department,
+                                   const std::string& id, int quantity);
+
+    Budget& departmentBudget(const std::string& department);
+    const Budget& departmentBudget(const std::string& department) const;
     void printReport(std::ostream& os) const;
 
 private:
@@ -93,6 +108,7 @@ private:
 
     Catalog& catalog_;
     Budget& budget_;
+    std::map<std::string, Budget*> departments_;
     TaxPolicy taxes_;
     std::vector<PurchaseRecord> history_;
     int nextOrderNo_ = 1;

@@ -204,5 +204,41 @@ int main() {
     cancelAcq.printReport(std::cout);
     cancelBudget.print(std::cout);
 
+
+    std::cout << "\n=== Q9: Department budgets ===\n";
+
+    Catalog departmentCatalog;
+    departmentCatalog.emplace<Book>(
+        "D001", "Introduction to Algorithms",
+        std::vector<std::string>{"Thomas H. Cormen"},
+        "978-0262046305", "MIT Press", 2022, Money::of(100));
+
+    Budget csBudget(Money::of(500));
+    csBudget.setQuota(ResourceCategory::Book, {4, Money::of(300)});
+
+    Budget physicsBudget(Money::of(800));
+    physicsBudget.setQuota(ResourceCategory::Book, {6, Money::of(600)});
+
+    // The original budget remains the backward-compatible default department.
+    Budget defaultBudget(Money::of(1000));
+    AcquisitionManager departmentAcq(departmentCatalog, defaultBudget);
+
+    departmentAcq.addDepartment("Computer Science", csBudget);
+    departmentAcq.addDepartment("Physics", physicsBudget);
+
+    // Each request explicitly names the department that pays.
+    departmentAcq.processBatch({
+        {"D001", 2, "Computer Science"},
+        {"D001", 3, "Physics"},
+        {"D001", 2, "Computer Science"}  // rejected: CS spend quota exceeded
+    });
+
+    departmentAcq.printReport(std::cout);
+
+    std::cout << "\nComputer Science budget:\n";
+    csBudget.print(std::cout);
+
+    std::cout << "\nPhysics budget:\n";
+    physicsBudget.print(std::cout);
     return 0;
 }

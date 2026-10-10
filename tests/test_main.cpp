@@ -699,6 +699,73 @@ static void testCancellation() {
     CHECK(os.str().find("[cancels #1]") != std::string::npos);
 }
 
+
+static void testDepartmentBudgets() {
+    Catalog catalog;
+    catalog.emplace<Book>("B1", "Algorithms",
+                          std::vector<std::string>{"Author"},
+                          "ISBN-1", "Publisher", 2024, Money::of(100));
+
+    Budget defaultBudget(Money::of(10000));
+    Budget csBudget(Money::of(150));
+    Budget physicsBudget(Money::of(300));
+
+    csBudget.setQuota(ResourceCategory::Book, {5, Money::of(150)});
+    physicsBudget.setQuota(ResourceCategory::Book, {5, Money::of(300)});
+
+    AcquisitionManager acq(catalog, defaultBudget);
+    acq.addDepartment("Computer Science", csBudget);
+    acq.addDepartment("Physics", physicsBudget);
+
+    // Each department can make purchases from its own budget.
+    const auto& csOrder =
+        acq.purchase("Computer Science", "B1", 1);
+    CHECK(csOrder.approved);
+    CHECK(csOrder.department == "Computer Science");
+    CHECK(csBudget.spent() == Money::of(100));
+    CHECK(physicsBudget.spent() == Money{});
+
+    const auto& physicsOrder =
+        acq.purchase("Physics", "B1", 2);
+    CHECK(physicsOrder.approved);
+    CHECK(physicsOrder.department == "Physics");
+    CHECK(physicsBudget.spent() == Money::of(200));
+    CHECK(csBudget.spent() == Money::of(100));
+
+    // Computer Science cannot exceed its own spend quota.
+    std::string reason;
+    CHECK(!acq.canPurchase("Computer Science", "B1", 1, &reason));
+    CHECK(!reason.empty());
+
+    // The failed Computer Science request does not block Physics.
+    CHECK(acq.canPurchase("Physics", "B1", 1));
+
+    // Batch requests name the department to be charged.
+    const auto batch = acq.processBatch({
+        {"B1", 1, "Computer Science"},
+        {"B1", 1, "Physics"}
+    });
+    CHECK(batch.size() == 2);
+    CHECK(!batch[0].approved);
+    CHECK(batch[0].department == "Computer Science");
+    CHECK(batch[1].approved);
+    CHECK(batch[1].department == "Physics");
+    CHECK(physicsBudget.spent() == Money::of(300));
+
+    // Cancelling a Physics order refunds Physics, not Computer Science.
+    acq.cancel(2);
+    CHECK(physicsBudget.spent() == Money::of(100));
+    CHECK(csBudget.spent() == Money::of(100));
+    CHECK(acq.history().back().isCancellation);
+    CHECK(acq.history().back().department=="Physics");
+    // Unknown departments must be rejected clearly.
+    CHECK(!acq.canPurchase("Chemistry", "B1", 1, &reason));
+    CHECK(reason.find("unknown department") != std::string::npos);
+    CHECK_THROWS(acq.purchase("Chemistry", "B1", 1),
+                 std::invalid_argument);
+}
+
+
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -713,6 +780,7 @@ int main() {
     testTaxes();
     testTitleQuota();
     testCancellation();
+    testDepartmentBudgets();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }
