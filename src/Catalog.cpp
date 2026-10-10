@@ -1,5 +1,8 @@
 #include "bookmgmt/Catalog.h"
-
+#include "bookmgmt/Book.h"
+#include "bookmgmt/EBook.h"
+#include "bookmgmt/Journal.h"
+#include "bookmgmt/Thesis.h"
 #include <algorithm>
 #include <cctype>
 #include <stdexcept>
@@ -87,5 +90,64 @@ std::vector<const Resource*> Catalog::searchTitle(const std::string& text) const
         return lower(r.title()).find(needle) != std::string::npos;
     });
 }
+
+
+std::vector<const Resource*> Catalog::searchAuthor(
+    const std::string& text) const {
+    const std::string needle = lower(text);
+    if (needle.empty()) return {};
+
+    return where([&needle](const Resource& r) {
+        if (const auto* book = dynamic_cast<const Book*>(&r)) {
+            for (const auto& author : book->authors()) {
+                if (lower(author).find(needle) != std::string::npos)
+                    return true;
+            }
+        }
+
+        if (const auto* ebook = dynamic_cast<const EBook*>(&r)) {
+            for (const auto& author : ebook->authors()) {
+                if (lower(author).find(needle) != std::string::npos)
+                    return true;
+            }
+        }
+
+        if (const auto* thesis = dynamic_cast<const Thesis*>(&r)) {
+            return lower(thesis->author()).find(needle) != std::string::npos;
+        }
+
+        return false;
+    });
+}
+
+std::vector<const Resource*> Catalog::searchIsbnIssn(
+    const std::string& text) const {
+    const std::string needle = lower(text);
+    if (needle.empty()) return {};
+
+    return where([&needle](const Resource& r) {
+        if (const auto* book = dynamic_cast<const Book*>(&r))
+            return lower(book->isbn()).find(needle) != std::string::npos;
+
+        if (const auto* ebook = dynamic_cast<const EBook*>(&r))
+            return lower(ebook->isbn()).find(needle) != std::string::npos;
+
+        if (const auto* journal = dynamic_cast<const Journal*>(&r))
+            return lower(journal->issn()).find(needle) != std::string::npos;
+
+        return false;
+    });
+}
+
+std::vector<const Resource*> Catalog::searchYearRange(
+    int startYear, int endYear) const {
+    if (startYear > endYear)
+        throw std::invalid_argument("Start year must not exceed end year");
+
+    return where([startYear, endYear](const Resource& r) {
+        return r.year() >= startYear && r.year() <= endYear;
+    });
+}
+
 
 }  // namespace bookmgmt

@@ -254,3 +254,28 @@ Added `testVendors()` to verify cheapest-vendor selection, alphabetical tie-brea
 
 ### Result
 The vendor feature builds successfully, and the test suite reports **347/347 checks passed**.
+## Q13. Catalogue Searches
+
+### Implementation
+
+Added three search methods to the `Catalog` class:
+
+1. **Search by author — `searchAuthor(text)`**
+   - Searches authors of `Book` and `EBook` resources, and the author of `Thesis`.
+   - Uses case-insensitive substring matching.
+   - Returns an empty result for empty search text.
+
+2. **Search by ISBN/ISSN — `searchIsbnIssn(text)`**
+   - Searches ISBN values of `Book` and `EBook`, and ISSN values of `Journal`.
+   - Uses case-insensitive substring matching.
+   - Returns an empty result for empty search text.
+
+3. **Search by publication-year range — `searchYearRange(startYear, endYear)`**
+   - Returns resources whose publication year is between the specified years, including both boundaries.
+   - Throws `std::invalid_argument` when the starting year exceeds the ending year.
+
+### Design and Testing
+
+The search methods reuse the existing `Catalog::where()` function, preserving the catalogue's ID-ordered results. Added tests for matching, case-insensitive author searches, empty queries, missing matches, ISBN/ISSN searches, inclusive year boundaries, invalid year ranges, and result ordering.
+
+The demo illustrates all three search methods. All **367 checks passed** after implementing Q13.

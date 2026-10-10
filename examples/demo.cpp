@@ -312,5 +312,30 @@ int main() {
     vendorAcq.printReport(std::cout);
 
 
+    std::cout << "\n=== Q13: Catalogue searches ===\n";
+
+    Catalog searchCatalog;
+    searchCatalog.emplace<Book>(
+        "SB1", "Clean Code", std::vector<std::string>{"Robert C. Martin"},
+        "978-0132350884", "Prentice Hall", 2008, Money::of(450));
+    searchCatalog.emplace<Journal>(
+        "SJ1", "Computing Research", "1234-5678",
+        "University Press", 2020, Money::of(500), 12);
+    searchCatalog.emplace<Thesis>(
+        "ST1", "Graph Algorithms", "A. Student", "IIIT Delhi",
+        "PhD", "Prof. S", 2024);
+
+    std::cout << "Search by author (Robert):\n";
+    for (const Resource* r : searchCatalog.searchAuthor("Robert"))
+        std::cout << "  " << r->summary() << "\n";
+
+    std::cout << "Search by ISBN/ISSN (1234-5678):\n";
+    for (const Resource* r : searchCatalog.searchIsbnIssn("1234-5678"))
+        std::cout << "  " << r->summary() << "\n";
+
+    std::cout << "Search publication years 2020-2024:\n";
+    for (const Resource* r : searchCatalog.searchYearRange(2020, 2024))
+        std::cout << "  " << r->summary() << "\n";
+
     return 0;
 }

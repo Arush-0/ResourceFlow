@@ -71,6 +71,57 @@ static void testResourcesAndCost() {
                  std::invalid_argument);
 }
 
+
+static void testCatalogSearches() {
+    Catalog c;
+
+    c.emplace<Book>("B1", "Clean Code",
+                    std::vector<std::string>{"Robert Martin"},
+                    "9780132350884", "Prentice Hall", 2008, Money::of(1));
+
+    c.emplace<EBook>("E1", "Modern C++",
+                     std::vector<std::string>{"Bjarne Stroustrup"},
+                     "9780321563842", "Publisher", 2013, Money::of(1),
+                     "https://example.com", FileFormat::PDF, false);
+
+    c.emplace<Journal>("J1", "Computing Journal", "2049-3630",
+                       "Publisher", 2020, Money::of(1), 4);
+
+    c.emplace<Thesis>("T1", "Machine Learning Research",
+                      "Alice Johnson", "Example University",
+                      "MTech", "Dr Smith", 2022);
+
+    // Author search: Book, EBook and Thesis.
+    CHECK(c.searchAuthor("robert").size() == 1);
+    CHECK(c.searchAuthor("BJARNE").size() == 1);
+    CHECK(c.searchAuthor("alice").size() == 1);
+    CHECK(c.searchAuthor("unknown").empty());
+    CHECK(c.searchAuthor("").empty());
+
+    // ISBN/ISSN search: Book, EBook and Journal.
+    CHECK(c.searchIsbnIssn("9780132350884").size() == 1);
+    CHECK(c.searchIsbnIssn("9780321563842").size() == 1);
+    CHECK(c.searchIsbnIssn("2049-3630").size() == 1);
+    CHECK(c.searchIsbnIssn("unknown").empty());
+    CHECK(c.searchIsbnIssn("").empty());
+
+    // Inclusive publication-year range.
+    CHECK(c.searchYearRange(2008, 2022).size() == 4);
+    CHECK(c.searchYearRange(2013, 2020).size() == 2);
+    CHECK(c.searchYearRange(2010, 2019).size() == 1);
+    CHECK(c.searchYearRange(2008, 2008).size() == 1);
+    CHECK_THROWS(c.searchYearRange(2022, 2008), std::invalid_argument);
+
+    // Results remain in catalogue ID order.
+    const auto results = c.searchYearRange(2008, 2022);
+    CHECK(results.size() == 4);
+    CHECK(results[0]->id() == "B1");
+    CHECK(results[1]->id() == "E1");
+    CHECK(results[2]->id() == "J1");
+    CHECK(results[3]->id() == "T1");
+}
+
+
 static void testCatalog() {
     Catalog c;
     c.emplace<Book>("B1", "Clean Code", std::vector<std::string>{"M"}, "i", "P", 2008,
@@ -909,7 +960,8 @@ int main() {
     testMoney();
     testResourcesAndCost();
     testCatalog();
-    testBudget();
+   testCatalogSearches();
+   testBudget();
     testBudgetRollover();
     testAcquisition();
     testAtomicBatch();
