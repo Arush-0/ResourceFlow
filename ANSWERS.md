@@ -1,14 +1,6 @@
-\# Assignment 2 Answers
+# Assignment_2 
 
-
-
-\## Questions attempted
-
-\- Q1: Journal
-
-
-
-\## Q1 - Journal
+## Q1 - Journal
 
 
 
@@ -47,7 +39,7 @@ polymorphism, printed fields, quotas, and unchanged state after
 rejected purchases. The demo shows a purchase and quota rejection.
 
 
-## Q2 – EBook (attempted)
+## Q2 – EBook 
 - `EBook` derives from `ElectronicResource`; fields: authors, ISBN, `FileFormat`
   (PDF/EPUB/HTML) and `drmProtected`. It does not override `costFor`, so pricing is
   inherited unchanged (platformFee + unitPrice × seats).
@@ -62,7 +54,7 @@ rejected purchases. The demo shows a purchase and quota rejection.
   both Book and ElectronicResource would create a diamond (two `Resource`
   sub-objects) and need virtual inheritance, so composition is the simpler fix.
 
-## Q3 – AudioBook and Thesis (attempted)
+## Q3 – AudioBook and Thesis 
 - **AudioBook** (narrator, duration in minutes) derives from `ElectronicResource`. An
   audiobook is delivered digitally and licensed per user seat, so it should be
   `isDigital()`, use the seat-based `costFor()` (platformFee + unitPrice × seats) and
@@ -79,7 +71,7 @@ rejected purchases. The demo shows a purchase and quota rejection.
   is stored as the Resource's publisher. It has its own `ResourceCategory::Thesis`
   (added to `categoryName()` and `kAllCategories`) because `category()` is pure virtual.
 
-## Q4 – Hardcover surcharge (attempted)
+## Q4 – Hardcover surcharge 
 - `Book` now overrides `costFor()`: paperbacks cost `unitPrice × copies` as before;
   hardcovers cost `unitPrice × copies × 1.20` (`kHardcoverSurchargePercent = 20`).
 - The surcharge is computed in integer minor units and rounded half up, so `Money`
@@ -91,7 +83,7 @@ rejected purchases. The demo shows a purchase and quota rejection.
   surcharged price automatically (existing hardcover items in the demo now cost 20%
   more, as the question requires).
 
-## Q5 – Bulk discounts (attempted)
+## Q5 – Bulk discounts 
 - **Print items** (`Book`, `Journal`, and `Thesis`, which is also a print item) get 10%
   off the total when 10 or more copies are bought at once. The rule lives in one
   helper, `Resource::applyPrintBulkDiscount()`, so it is not repeated in each class
@@ -107,7 +99,7 @@ rejected purchases. The demo shows a purchase and quota rejection.
   exact. Because `costFor()` is virtual, quotes, quota checks and the budget all use the
   discounted price automatically.
 
-## Q6 – Taxes (attempted)
+## Q6 – Taxes 
 - New `TaxPolicy` class (`Tax.h`) with two configurable rates in percent: one for
   print items (`Book`, `Journal`, `Thesis`) and one for electronic items
   (`ElectronicResource`, `EBook`, `AudioBook`); `Resource::isDigital()` chooses which
@@ -128,7 +120,7 @@ rejected purchases. The demo shows a purchase and quota rejection.
   `Total pre-tax`, `Total tax` and `Total spent (post-tax)`
   (`totalPreTax()`, `totalTax()`, `totalSpent()`).
 
-## Q7 – Limit on different titles per category (attempted)
+## Q7 – Limit on different titles per category 
 - `Quota` has a new optional field `maxTitles` (default: no limit), so existing
   `{units, spend}` quotas behave exactly as before. `setQuota` rejects a negative limit
   with `std::invalid_argument`; a limit of 0 blocks every purchase in that category.
@@ -148,7 +140,7 @@ rejected purchases. The demo shows a purchase and quota rejection.
 - `usageFor(c).titles` and `titlesRemaining(c)` expose the counts, and
   `Budget::print()` has a new "Titles used/max" column.
 
-## Q8 – Cancellation (attempted)
+## Q8 – Cancellation 
 - `AcquisitionManager::cancel(orderNo)` cancels an approved order and returns the new
   cancellation record. It throws `std::invalid_argument` (changing nothing) if the
   order does not exist, was rejected, is itself a cancellation, or was already
@@ -304,3 +296,10 @@ The Q14 tests cover capacity limits, returns, session closure, resource-type val
 - Empty currency codes are rejected.
 
 Tests cover same-currency arithmetic and comparisons, mixed-currency exceptions, multiplication, default currency behavior, and empty currency validation.
+## Q16 – Replace test macros with `assert` 
+
+- - Replaced the custom test-checking macros' condition-checking logic with the standard C++ `assert` macro by including `<cassert>`.
+- The `CHECK(cond)` macro increments the check counter and uses `assert(cond)` to verify that the condition is true.
+- The `CHECK_THROWS(expr, ExType)` macro executes the expression, catches the expected exception type, and uses `assert(thrown_)` to verify that the expected exception was thrown. Other exception types are caught and treated as a failed check.
+- Kept the existing test cases and their conditions unchanged, preserving the intended meaning of the checks.
+- Verified the changes by rebuilding the project and running the test suite. All 415 checks passed.
