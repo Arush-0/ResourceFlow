@@ -71,7 +71,8 @@ public:
     void refund(ResourceCategory c, int units, Money cost,
                 const std::string& resourceId = {});
 
-    void print(std::ostream& os) const;
+    // Q10: Create next year's budget using a percentage of the unspent amount.
+    Budget rollover(double carryForwardPercent) const;    void print(std::ostream& os) const;
 
 private:
     enum class Failure { None, BadInput, Quota, Overall };

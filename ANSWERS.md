@@ -198,3 +198,19 @@ Added a Q9 demonstration in `examples/demo.cpp` using Computer Science and Physi
 
 ### Result
 The implementation successfully maintains independent budgets and quotas for different departments. Purchases are charged to the correct department, rejected requests do not increase spending, and cancellations refund the original department correctly. All **304 test checks passed** after implementing Q9.
+
+## Q10. Year-end Budget Rollover
+
+- **Objective:** Create the next year's budget by carrying forward a configurable percentage of the current year's unspent amount.
+- **Implementation:** Added `Budget::rollover(double carryForwardPercent) const`.
+- **Calculation:** The carried amount is calculated as:
+
+  `carried amount = unspent amount × carry-forward percentage / 100`
+
+- **Validation:** The method accepts percentages from 0% to 100%, inclusive. Invalid percentages throw `std::invalid_argument`.
+- **New budget:** The next year's total equals the calculated carried amount. Spending and usage start at zero, while category quota settings are preserved.
+- **Original budget:** The current year's budget remains unchanged.
+- **Testing:** Verified 0%, 50%, and 100% rollover, invalid percentages, quota preservation, reset usage, and preservation of the original budget.
+- **Demo:** A budget of ₹10,000 with ₹6,000 spent has ₹4,000 unspent. Carrying forward 50% creates a next-year budget of ₹2,000.
+
+**Result:** All 316 checks passed, and the demo compiled and ran successfully.

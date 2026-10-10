@@ -126,6 +126,38 @@ static void testBudget() {
     CHECK(b.spent() == Money::of(300));  // failed commits changed nothing
 }
 
+
+static void testBudgetRollover() {
+    Budget current(Money::of(10000));
+    current.setQuota(ResourceCategory::Book, {5, Money::of(10000)});
+
+    current.commit(ResourceCategory::Book, 2, Money::of(6000));
+
+    // Carry forward 50% of the unspent amount.
+    Budget next = current.rollover(50.0);
+    CHECK(next.total() == Money::of(2000));
+    CHECK(next.spent() == Money::of(0));
+    CHECK(next.remaining() == Money::of(2000));
+
+    // Category quotas are preserved, but usage starts fresh.
+    CHECK(next.unitsRemaining(ResourceCategory::Book).has_value());
+    CHECK(*next.unitsRemaining(ResourceCategory::Book) == 5);
+    CHECK(next.usageFor(ResourceCategory::Book).units == 0);
+
+    // The original budget remains unchanged.
+    CHECK(current.total() == Money::of(10000));
+    CHECK(current.spent() == Money::of(6000));
+
+    // Boundary percentages.
+    CHECK(current.rollover(0.0).total() == Money::of(0));
+    CHECK(current.rollover(100.0).total() == Money::of(4000));
+
+    // Invalid percentages must be rejected.
+    CHECK_THROWS(current.rollover(-1.0), std::invalid_argument);
+    CHECK_THROWS(current.rollover(101.0), std::invalid_argument);
+}
+
+
 static void testAcquisition() {
     Catalog c;
     c.emplace<Book>("B1", "Book", std::vector<std::string>{"A"}, "i", "P", 2020,
@@ -771,6 +803,7 @@ int main() {
     testResourcesAndCost();
     testCatalog();
     testBudget();
+    testBudgetRollover();
     testAcquisition();
     testJournal();
     testEBook();

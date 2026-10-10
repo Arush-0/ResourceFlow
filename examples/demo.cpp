@@ -239,6 +239,22 @@ int main() {
     csBudget.print(std::cout);
 
     std::cout << "\nPhysics budget:\n";
+
     physicsBudget.print(std::cout);
+
+    std::cout << "\n=== Q10: Year-end budget rollover ===\n";
+
+    Budget thisYear(Money::of(10000));
+    thisYear.setQuota(ResourceCategory::Book, {5, Money::of(10000)});
+    thisYear.commit(ResourceCategory::Book, 2, Money::of(6000));
+
+    std::cout << "This year's budget:\n";
+    thisYear.print(std::cout);
+
+    Budget nextYear = thisYear.rollover(50.0);
+
+    std::cout << "\nNext year's budget (50% of unspent amount carried forward):\n";
+    nextYear.print(std::cout);
+
     return 0;
 }

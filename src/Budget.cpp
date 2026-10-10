@@ -1,3 +1,5 @@
+#include <cmath>
+#include <cstdint>
 #include "bookmgmt/Budget.h"
 
 #include <iomanip>
@@ -168,6 +170,21 @@ void Budget::print(std::ostream& os) const {
         os << "  " << std::setw(20) << categoryName(c) << std::setw(18) << units
            << std::setw(24) << spend << titles << "\n";
     }
+}
+
+Budget Budget::rollover(double carryForwardPercent) const {
+    if (!(carryForwardPercent >= 0.0) || carryForwardPercent > 100.0) {
+        throw std::invalid_argument(
+            "carry-forward percentage must be between 0 and 100");
+    }
+
+    const auto unspent = remaining().minorUnits();
+    const auto carried = static_cast<std::int64_t>(
+        std::llround(unspent * carryForwardPercent / 100.0));
+
+Budget nextYear(Money::fromMinor(carried));
+nextYear.quotas_ = quotas_;
+return nextYear;
 }
 
 }  // namespace bookmgmt
