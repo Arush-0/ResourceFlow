@@ -337,5 +337,38 @@ int main() {
     for (const Resource* r : searchCatalog.searchYearRange(2020, 2024))
         std::cout << "  " << r->summary() << "\n";
 
+    std::cout << "\n=== Q14: Lending ===\n";
+
+    Catalog lendingCatalog;
+
+    lendingCatalog.emplace<Book>(
+        "LB1", "Clean Code", std::vector<std::string>{"Robert C. Martin"},
+        "978-0132350884", "Prentice Hall", 2008, Money::of(450));
+
+    lendingCatalog.emplace<ElectronicResource>(
+        "LR1", "Digital Library", "Publisher", 2026,
+        Money::of(500), "https://example.com");
+
+    lendingCatalog.addHoldings("LB1", 2);
+    lendingCatalog.addHoldings("LR1", 2);
+
+    lendingCatalog.borrow("LB1");
+    std::cout << "Borrowed print copies: "
+              << lendingCatalog.borrowedCopies("LB1") << "/"
+              << lendingCatalog.holdings("LB1") << "\n";
+
+    lendingCatalog.returnCopy("LB1");
+    std::cout << "Borrowed copies after return: "
+              << lendingCatalog.borrowedCopies("LB1") << "\n";
+
+    lendingCatalog.openSession("LR1");
+    std::cout << "Active electronic sessions: "
+              << lendingCatalog.activeSessions("LR1") << "/"
+              << lendingCatalog.holdings("LR1") << "\n";
+
+    lendingCatalog.closeSession("LR1");
+    std::cout << "Active sessions after closing: "
+              << lendingCatalog.activeSessions("LR1") << "\n";
+
     return 0;
 }

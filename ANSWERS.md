@@ -279,3 +279,15 @@ Added three search methods to the `Catalog` class:
 The search methods reuse the existing `Catalog::where()` function, preserving the catalogue's ID-ordered results. Added tests for matching, case-insensitive author searches, empty queries, missing matches, ISBN/ISSN searches, inclusive year boundaries, invalid year ranges, and result ordering.
 
 The demo illustrates all three search methods. All **367 checks passed** after implementing Q13.
+## Q14. Lending
+
+- The `Catalog` tracks total holdings separately from the number of borrowed print copies and active electronic sessions.
+- `borrow(id)` allows borrowing a print copy only when an unborrowed copy is available.
+- `returnCopy(id)` returns a borrowed print copy and rejects a return when no copies are borrowed.
+- `openSession(id)` starts an electronic-resource session only when a licensed seat is available.
+- `closeSession(id)` closes an active session and rejects the operation when no session is active.
+- Print-copy operations cannot be used on electronic resources, and electronic-session operations cannot be used on print resources.
+- Unknown resource IDs raise `NotFoundError`. Invalid operations and capacity violations raise `std::invalid_argument`.
+- The `borrowedCopies(id)` and `activeSessions(id)` methods report current usage without changing total holdings.
+
+The Q14 tests cover capacity limits, returns, session closure, resource-type validation, unknown IDs, and preservation of total holdings.

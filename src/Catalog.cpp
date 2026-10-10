@@ -68,6 +68,70 @@ void Catalog::addHoldings(const std::string& id, int units) {
     it->second.holdings += units;
 }
 
+void Catalog::borrow(const std::string& id) {
+    auto it = items_.find(id);
+    if (it == items_.end()) throw NotFoundError(id);
+
+    Entry& entry = it->second;
+    if (entry.resource->isDigital())
+        throw std::invalid_argument("cannot borrow a digital resource as a print copy");
+    if (entry.borrowed >= entry.holdings)
+        throw std::invalid_argument("no print copies available to borrow");
+
+    ++entry.borrowed;
+}
+
+void Catalog::returnCopy(const std::string& id) {
+    auto it = items_.find(id);
+    if (it == items_.end()) throw NotFoundError(id);
+
+    Entry& entry = it->second;
+    if (entry.resource->isDigital())
+        throw std::invalid_argument("cannot return a print copy of a digital resource");
+    if (entry.borrowed == 0)
+        throw std::invalid_argument("no borrowed copies to return");
+
+    --entry.borrowed;
+}
+
+void Catalog::openSession(const std::string& id) {
+    auto it = items_.find(id);
+    if (it == items_.end()) throw NotFoundError(id);
+
+    Entry& entry = it->second;
+    if (!entry.resource->isDigital())
+        throw std::invalid_argument("cannot open an electronic session for a print resource");
+    if (entry.activeSessions >= entry.holdings)
+        throw std::invalid_argument("no electronic seats available");
+
+    ++entry.activeSessions;
+}
+
+void Catalog::closeSession(const std::string& id) {
+    auto it = items_.find(id);
+    if (it == items_.end()) throw NotFoundError(id);
+
+    Entry& entry = it->second;
+    if (!entry.resource->isDigital())
+        throw std::invalid_argument("cannot close an electronic session for a print resource");
+    if (entry.activeSessions == 0)
+        throw std::invalid_argument("no active sessions to close");
+
+    --entry.activeSessions;
+}
+
+int Catalog::borrowedCopies(const std::string& id) const {
+    auto it = items_.find(id);
+    if (it == items_.end()) throw NotFoundError(id);
+    return it->second.borrowed;
+}
+
+int Catalog::activeSessions(const std::string& id) const {
+    auto it = items_.find(id);
+    if (it == items_.end()) throw NotFoundError(id);
+    return it->second.activeSessions;
+}
+
 std::vector<const Resource*> Catalog::where(
     const std::function<bool(const Resource&)>& pred) const {
     std::vector<const Resource*> out;

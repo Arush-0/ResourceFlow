@@ -38,7 +38,14 @@ public:
     // Holdings: number of copies (print) or seats (electronic) owned.
     int holdings(const std::string& id) const;
     void addHoldings(const std::string& id, int units);
+// Q14: lending and electronic sessions.
+void borrow(const std::string& id);
+void returnCopy(const std::string& id);
+void openSession(const std::string& id);
+void closeSession(const std::string& id);
 
+int borrowedCopies(const std::string& id) const;
+int activeSessions(const std::string& id) const;
     // Queries. Results are in id order and point into the catalog.
     std::vector<const Resource*> all() const;
     std::vector<const Resource*> byCategory(ResourceCategory c) const;
@@ -48,14 +55,17 @@ public:
     std::vector<const Resource*> searchIsbnIssn(const std::string& text) const;
     std::vector<const Resource*> searchYearRange(int startYear, int endYear) const;
 
-std::vector<const Resource*> where(
+    std::vector<const Resource*> where(
         const std::function<bool(const Resource&)>& pred) const;
 
 private:
     struct Entry {
         std::unique_ptr<Resource> resource;
         int holdings = 0;
+        int borrowed = 0;
+        int activeSessions = 0;
     };
+
     std::map<std::string, Entry> items_;
 };
 

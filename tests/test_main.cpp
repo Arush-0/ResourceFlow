@@ -153,6 +153,62 @@ static void testCatalog() {
     CHECK_THROWS(c.remove("R1"), NotFoundError);
 }
 
+
+static void testCatalogLending() {
+    Catalog c;
+
+    c.emplace<Book>("B1", "Clean Code",
+                    std::vector<std::string>{"Robert Martin"},
+                    "9780132350884", "Prentice Hall", 2008, Money::of(1));
+
+    c.emplace<ElectronicResource>("R1", "Digital Library",
+                                  "Publisher", 2026, Money::of(1), "url");
+
+    c.addHoldings("B1", 2);
+    c.addHoldings("R1", 2);
+
+    // Print-copy borrowing respects the number of copies held.
+    c.borrow("B1");
+    c.borrow("B1");
+    CHECK(c.borrowedCopies("B1") == 2);
+    CHECK(c.holdings("B1") == 2);
+    CHECK_THROWS(c.borrow("B1"), std::invalid_argument);
+
+    // Returning a copy makes it available again.
+    c.returnCopy("B1");
+    CHECK(c.borrowedCopies("B1") == 1);
+    c.returnCopy("B1");
+    CHECK(c.borrowedCopies("B1") == 0);
+    CHECK_THROWS(c.returnCopy("B1"), std::invalid_argument);
+
+    // Electronic sessions respect licensed seats.
+    c.openSession("R1");
+    c.openSession("R1");
+    CHECK(c.activeSessions("R1") == 2);
+    CHECK(c.holdings("R1") == 2);
+    CHECK_THROWS(c.openSession("R1"), std::invalid_argument);
+
+    // Closing a session releases a seat.
+    c.closeSession("R1");
+    CHECK(c.activeSessions("R1") == 1);
+    c.closeSession("R1");
+    CHECK(c.activeSessions("R1") == 0);
+    CHECK_THROWS(c.closeSession("R1"), std::invalid_argument);
+
+    // Do not allow the wrong operation for a resource type.
+    CHECK_THROWS(c.borrow("R1"), std::invalid_argument);
+    CHECK_THROWS(c.returnCopy("R1"), std::invalid_argument);
+    CHECK_THROWS(c.openSession("B1"), std::invalid_argument);
+    CHECK_THROWS(c.closeSession("B1"), std::invalid_argument);
+
+    // Unknown resource IDs must fail.
+    CHECK_THROWS(c.borrow("UNKNOWN"), NotFoundError);
+    CHECK_THROWS(c.openSession("UNKNOWN"), NotFoundError);
+    CHECK_THROWS(c.borrowedCopies("UNKNOWN"), NotFoundError);
+    CHECK_THROWS(c.activeSessions("UNKNOWN"), NotFoundError);
+}
+
+
 static void testBudget() {
     Budget b(Money::of(1000));
     b.setQuota(ResourceCategory::Book, {5, Money::of(400)});
@@ -961,6 +1017,7 @@ int main() {
     testResourcesAndCost();
     testCatalog();
    testCatalogSearches();
+   testCatalogLending();
    testBudget();
     testBudgetRollover();
     testAcquisition();
