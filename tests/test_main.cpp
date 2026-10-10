@@ -1012,9 +1012,69 @@ static void testVendors() {
         acq.addVendorOffer("UNKNOWN", "Vendor X", Money::of(100)),
         NotFoundError);
 }
+
+
+static void testMoneyCurrencies() {
+    Money inr1 = Money::of(100, 0, "INR");
+    Money inr2 = Money::of(50, 0, "INR");
+    Money usd = Money::of(100, 0, "USD");
+
+    // Default currency remains INR.
+    CHECK(Money::of(100).currency() == "INR");
+    CHECK(Money::fromMinor(500).currency() == "INR");
+
+    // Same-currency arithmetic.
+    CHECK((inr1 + inr2) == Money::of(150, 0, "INR"));
+    CHECK((inr1 - inr2) == Money::of(50, 0, "INR"));
+
+    Money total = inr1;
+    total += inr2;
+    CHECK(total == Money::of(150, 0, "INR"));
+
+    total -= inr2;
+    CHECK(total == inr1);
+
+    // Multiplication preserves currency.
+    CHECK((inr1 * 2).currency() == "INR");
+    CHECK((2 * usd).currency() == "USD");
+
+    // Same-currency comparisons.
+    CHECK(inr1 == Money::of(100, 0, "INR"));
+    CHECK(inr1 != inr2);
+    CHECK(inr2 < inr1);
+    CHECK(inr2 <= inr1);
+    CHECK(inr1 > inr2);
+    CHECK(inr1 >= inr2);
+
+    // Different currencies must reject arithmetic.
+    CHECK_THROWS(inr1 + usd, std::invalid_argument);
+    CHECK_THROWS(inr1 - usd, std::invalid_argument);
+
+    Money mutableInr = inr1;
+    CHECK_THROWS(mutableInr += usd, std::invalid_argument);
+    CHECK(mutableInr == inr1);  // Failed addition changes nothing.
+
+    CHECK_THROWS(mutableInr -= usd, std::invalid_argument);
+    CHECK(mutableInr == inr1);  // Failed subtraction changes nothing.
+
+    // Different currencies must reject every comparison.
+    CHECK_THROWS(inr1 == usd, std::invalid_argument);
+    CHECK_THROWS(inr1 != usd, std::invalid_argument);
+    CHECK_THROWS(inr1 < usd, std::invalid_argument);
+    CHECK_THROWS(inr1 <= usd, std::invalid_argument);
+    CHECK_THROWS(inr1 > usd, std::invalid_argument);
+    CHECK_THROWS(inr1 >= usd, std::invalid_argument);
+
+    // Currency codes must not be empty.
+    CHECK_THROWS(Money::of(10, 0, ""), std::invalid_argument);
+    CHECK_THROWS(Money::fromMinor(100, ""), std::invalid_argument);
+}
+
+
 int main() {
     testMoney();
     testResourcesAndCost();
+    testMoneyCurrencies();
     testCatalog();
    testCatalogSearches();
    testCatalogLending();

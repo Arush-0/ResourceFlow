@@ -370,5 +370,23 @@ int main() {
     std::cout << "Active sessions after closing: "
               << lendingCatalog.activeSessions("LR1") << "\n";
 
+    std::cout << "\n=== Q15: Money currencies ===\n";
+
+    Money rupees = Money::of(100, 0, "INR");
+    Money dollars = Money::of(50, 0, "USD");
+
+    std::cout << "Rupees: " << rupees << " " << rupees.currency() << "\n";
+    std::cout << "Dollars: " << dollars << " " << dollars.currency() << "\n";
+
+    Money total = Money::of(100, 0, "INR") + Money::of(50, 0, "INR");
+    std::cout << "INR total: " << total << " " << total.currency() << "\n";
+
+    try {
+        Money invalid = rupees + dollars;
+        std::cout << invalid << "\n";
+    } catch (const std::invalid_argument& e) {
+        std::cout << "Mixed-currency addition rejected: " << e.what() << "\n";
+    }
+
     return 0;
 }

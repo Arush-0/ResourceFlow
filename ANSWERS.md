@@ -291,3 +291,16 @@ The demo illustrates all three search methods. All **367 checks passed** after i
 - The `borrowedCopies(id)` and `activeSessions(id)` methods report current usage without changing total holdings.
 
 The Q14 tests cover capacity limits, returns, session closure, resource-type validation, unknown IDs, and preservation of total holdings.
+
+## Q15. Currency-aware Money
+
+- `Money` now stores a currency code alongside its amount in minor units.
+- The default currency is `INR`, preserving existing calls such as `Money::of(100)`.
+- `Money::of()` and `Money::fromMinor()` accept an optional currency code.
+- Addition and subtraction reject different currencies by throwing `std::invalid_argument`.
+- All six comparison operators (`==`, `!=`, `<`, `<=`, `>`, `>=`) reject different currencies.
+- Arithmetic and comparisons using the same currency continue to work normally.
+- Multiplication preserves the currency code.
+- Empty currency codes are rejected.
+
+Tests cover same-currency arithmetic and comparisons, mixed-currency exceptions, multiplication, default currency behavior, and empty currency validation.
