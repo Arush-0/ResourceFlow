@@ -29,6 +29,7 @@ public:
 
     // Q5: a thesis is a print item, so the print bulk discount applies.
     Money costFor(int copies) const override;
+Money costForAtPrice(int copies, Money vendorPrice) const override;
 
 protected:
     void printDetails(std::ostream& os) const override;

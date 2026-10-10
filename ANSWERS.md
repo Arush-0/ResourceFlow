@@ -235,3 +235,22 @@ Added a Q11 demonstration in `examples/demo.cpp` showing that a batch exceeding 
 
 ### Result
 The implementation and Q11 tests compile successfully. The test suite reports 334/334 checks passed before the demo and documentation updates.
+## Q12. Vendors and Cheapest-Price Purchasing
+
+### Objective
+Allow the same resource title to be offered by multiple vendors at different prices. Each purchase should use the cheapest available vendor, and the order record should identify the selected vendor.
+
+### Implementation
+1. **Vendor offers:** Added `addVendorOffer(resourceId, vendorName, unitPrice)` to register a vendor's price for a resource.
+2. **Validation:** Rejects empty vendor names, negative prices, unknown resource IDs, and duplicate offers from the same vendor for a resource.
+3. **Cheapest vendor selection:** When offers exist, the acquisition manager chooses the vendor with the lowest unit price. If prices tie, the vendor name is used alphabetically as the tie-breaker.
+4. **Resource-specific pricing:** Added `costForAtPrice()` so resource-specific pricing rules, including hardcover surcharges, print bulk discounts, subscription duration, and electronic-resource pricing, can still be applied using the selected vendor's price.
+5. **Purchase records:** Added a vendor field to `PurchaseRecord` so approved and rejected purchase records can retain the selected vendor when a vendor offer is applicable.
+6. **Backward compatibility:** If no vendor offer exists for a resource, its original resource price is used.
+7. **Reports:** Purchase reports display the selected vendor when one is recorded.
+
+### Testing
+Added `testVendors()` to verify cheapest-vendor selection, alphabetical tie-breaking, quote prices, purchase records, report output, and invalid vendor offers.
+
+### Result
+The vendor feature builds successfully, and the test suite reports **347/347 checks passed**.

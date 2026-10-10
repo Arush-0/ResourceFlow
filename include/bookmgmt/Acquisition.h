@@ -36,11 +36,15 @@ struct PurchaseRecord {
     bool isCancellation = false;
     int cancelsOrderNo = 0;
     std::string department = "Default";
+std::string vendor = "";
 };
 
 class AcquisitionManager {
 public:
     AcquisitionManager(Catalog& catalog, Budget& budget);
+void addVendorOffer(const std::string& resourceId,
+                    const std::string& vendorName,
+                    Money unitPrice);
 
     // Q6: tax rates used for every later request (default: 0% for both kinds).
     void setTaxPolicy(const TaxPolicy& policy) { taxes_ = policy; }
@@ -100,11 +104,12 @@ std::vector<PurchaseRecord> processBatch(
     void printReport(std::ostream& os) const;
 
 private:
-    struct Price {
-        Money preTax;
-        Money tax;
-        Money total;  // preTax + tax
-    };
+struct Price {
+    Money preTax;
+    Money tax;
+    Money total;  // preTax + tax
+    std::string vendor;
+};
     Price priceFor(const Resource& r, int quantity) const;
 
     PurchaseRecord& record(const Resource* r, const std::string& id, int qty,
@@ -117,6 +122,12 @@ private:
     std::vector<PurchaseRecord> history_;
     int nextOrderNo_ = 1;
     std::map<int, int> cancelledBy_;  // Q8: order number -> its cancellation order number
+
+struct VendorOffer {
+    std::string name;
+    Money unitPrice;
 };
 
+std::map<std::string, std::vector<VendorOffer>> vendorOffers_;
+};
 }  // namespace bookmgmt

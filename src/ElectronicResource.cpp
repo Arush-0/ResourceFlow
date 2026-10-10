@@ -38,6 +38,27 @@ Money ElectronicResource::costFor(int seats) const {
     return platformFee_ + seatCost;
 }
 
+Money ElectronicResource::costForAtPrice(
+    int seats, Money vendorPrice) const {
+    requirePositive(seats);
+
+    if (vendorPrice.isNegative()) {
+        throw std::invalid_argument("vendor price must not be negative");
+    }
+
+    const int fullSeats = seats < kFullPriceSeats ? seats : kFullPriceSeats;
+    const int extraSeats = seats - fullSeats;
+
+    Money seatCost = vendorPrice * fullSeats;
+
+    if (extraSeats > 0) {
+        const std::int64_t scaled =
+            vendorPrice.minorUnits() * extraSeats * kExtraSeatPricePercent;
+        seatCost += Money::fromMinor((scaled + 50) / 100);
+    }
+
+    return platformFee_ + seatCost;
+}
 
 void ElectronicResource::printDetails(std::ostream& os) const {
     os << "  access url: " << accessUrl_ << "\n"

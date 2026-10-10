@@ -18,6 +18,16 @@ Money Thesis::costFor(int copies) const {
     return applyPrintBulkDiscount(Resource::costFor(copies), copies);
 }
 
+Money Thesis::costForAtPrice(int copies, Money vendorPrice) const {
+    requirePositive(copies);
+
+    if (vendorPrice.isNegative()) {
+        throw std::invalid_argument("vendor price must not be negative");
+    }
+
+    return applyPrintBulkDiscount(vendorPrice * copies, copies);
+}
+
 void Thesis::printDetails(std::ostream& os) const {
     os << "  author: " << author_ << "\n"
        << "  university: " << university_ << "\n"

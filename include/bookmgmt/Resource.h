@@ -44,6 +44,7 @@ public:
     // licences. Default: unitPrice * quantity. Throws if quantity <= 0.
     // EXTENSION POINT: override for discounts, fees, tiered pricing, ...
     virtual Money costFor(int quantity) const;
+virtual Money costForAtPrice(int quantity, Money vendorPrice) const;
 
     // Q5: print items get 10% off when 10 or more copies are bought at once.
     static constexpr int kPrintBulkThreshold = 10;

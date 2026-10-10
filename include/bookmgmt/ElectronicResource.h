@@ -28,7 +28,7 @@ public:
     }
     bool isDigital() const override { return true; }
     Money costFor(int seats) const override;
-
+Money costForAtPrice(int seats, Money vendorPrice) const override;
     // Q5: every seat beyond the 50th costs half price (the platform fee is
     // charged once and is not discounted).
     static constexpr int kFullPriceSeats = 50;

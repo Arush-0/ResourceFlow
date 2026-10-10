@@ -12,6 +12,32 @@ AcquisitionManager::AcquisitionManager(Catalog& catalog, Budget& budget)
     : catalog_(catalog), budget_(budget) {
     departments_.emplace("Default", &budget_);
 }
+void AcquisitionManager::addVendorOffer(
+    const std::string& resourceId,
+    const std::string& vendorName,
+    Money unitPrice) {
+
+    if (vendorName.empty()) {
+        throw std::invalid_argument("vendor name cannot be empty");
+    }
+
+    if (unitPrice.isNegative()) {
+        throw std::invalid_argument("vendor price must not be negative");
+    }
+
+    catalog_.get(resourceId);
+
+    auto& offers = vendorOffers_[resourceId];
+
+    for (const auto& offer : offers) {
+        if (offer.name == vendorName) {
+            throw std::invalid_argument(
+                "vendor already has an offer for resource: " + resourceId);
+        }
+    }
+
+    offers.push_back(VendorOffer{vendorName, unitPrice});
+}
 void AcquisitionManager::addDepartment(const std::string& name, Budget& budget) {
     if (name.empty()) {
         throw std::invalid_argument("department name cannot be empty");
@@ -40,12 +66,32 @@ const Budget& AcquisitionManager::departmentBudget(
     }
     return *it->second;
 }
-AcquisitionManager::Price AcquisitionManager::priceFor(const Resource& r,
-                                                       int quantity) const {
+AcquisitionManager::Price AcquisitionManager::priceFor(
+    const Resource& r, int quantity) const {
+
     Price p;
-    p.preTax = r.costFor(quantity);  // may throw invalid_argument
+    const auto it = vendorOffers_.find(r.id());
+
+    if (it == vendorOffers_.end() || it->second.empty()) {
+        p.preTax = r.costFor(quantity);
+    } else {
+        const VendorOffer* cheapest = &it->second.front();
+
+        for (const auto& offer : it->second) {
+            if (offer.unitPrice < cheapest->unitPrice ||
+                (offer.unitPrice == cheapest->unitPrice &&
+                 offer.name < cheapest->name)) {
+                cheapest = &offer;
+            }
+        }
+
+        p.preTax = r.costForAtPrice(quantity, cheapest->unitPrice);
+        p.vendor = cheapest->name;
+    }
+
     p.tax = taxes_.taxOn(r, p.preTax);
     p.total = p.preTax + p.tax;
+
     return p;
 }
 
@@ -53,8 +99,9 @@ Money AcquisitionManager::quote(const std::string& id, int quantity) const {
     return priceFor(catalog_.get(id), quantity).total;
 }
 
-Money AcquisitionManager::quotePreTax(const std::string& id, int quantity) const {
-    return catalog_.get(id).costFor(quantity);
+Money AcquisitionManager::quotePreTax(
+    const std::string& id, int quantity) const {
+    return priceFor(catalog_.get(id), quantity).preTax;
 }
 
 bool AcquisitionManager::canPurchase(const std::string& id, int quantity,
@@ -107,6 +154,7 @@ PurchaseRecord& AcquisitionManager::record(const Resource* r, const std::string&
         std::move(reason), price.preTax, price.tax});
 
     history_.back().department = "Default";
+history_.back().vendor = price.vendor;
     return history_.back();
     }
 
@@ -276,7 +324,12 @@ const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
     orig.category, orig.quantity, orig.cost, orig.resourceId);
     catalog_.addHoldings(orig.resourceId, -orig.quantity);
 
-    const Price negated{Money{} - orig.preTaxCost, Money{} - orig.tax, Money{} - orig.cost};
+const Price negated{
+    Money{} - orig.preTaxCost,
+    Money{} - orig.tax,
+    Money{} - orig.cost,
+    orig.vendor
+};
     PurchaseRecord& c = record(catalog_.find(orig.resourceId), orig.resourceId,
                                -orig.quantity, negated, true,
                                "cancellation of order #" + std::to_string(orderNo));
@@ -319,6 +372,9 @@ void AcquisitionManager::printReport(std::ostream& os) const {
            << rec.preTaxCost.toString() << "  tax " << std::setw(9) << rec.tax.toString()
            << "  post-tax " << std::setw(10) << rec.cost.toString() << std::left << "  "
            << rec.title;
+if (!rec.vendor.empty()) {
+    os << "  vendor: " << rec.vendor;
+}
         if (rec.isCancellation) os << "  [cancels #" << rec.cancelsOrderNo << "]";
         if (auto it = cancelledBy_.find(rec.orderNo); it != cancelledBy_.end())
             os << "  [cancelled by #" << it->second << "]";

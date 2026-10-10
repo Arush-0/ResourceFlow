@@ -286,5 +286,31 @@ int main() {
               << ", holdings " << atomicCatalog.holdings("A1") << "\n";
 
 
+    std::cout << "\n=== Q12: Cheapest vendor selection ===\n";
+
+    Catalog vendorCatalog;
+    vendorCatalog.emplace<Book>(
+        "V1", "Vendor Test Book", std::vector<std::string>{"Author"},
+        "ISBN-V1", "Publisher", 2026, Money::of(500));
+
+    Budget vendorBudget(Money::of(2000));
+    AcquisitionManager vendorAcq(vendorCatalog, vendorBudget);
+
+    vendorAcq.addVendorOffer("V1", "Vendor A", Money::of(500));
+    vendorAcq.addVendorOffer("V1", "Vendor C", Money::of(480));
+    vendorAcq.addVendorOffer("V1", "Vendor B", Money::of(450));
+
+    std::cout << "Original resource price: " << Money::of(500) << "\n";
+    std::cout << "Cheapest vendor quote: "
+              << vendorAcq.quotePreTax("V1", 1) << "\n";
+
+    const auto& vendorRecord = vendorAcq.purchase("V1", 1);
+    std::cout << "Selected vendor: " << vendorRecord.vendor << "\n";
+    std::cout << "Purchase approved: "
+              << (vendorRecord.approved ? "yes" : "no") << "\n";
+
+    vendorAcq.printReport(std::cout);
+
+
     return 0;
 }

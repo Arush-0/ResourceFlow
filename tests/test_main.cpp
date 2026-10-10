@@ -848,7 +848,63 @@ static void testDepartmentBudgets() {
                  std::invalid_argument);
 }
 
+static void testVendors() {
+    Catalog catalog;
+    catalog.emplace<Book>(
+        "V1", "Vendor Test Book", std::vector<std::string>{"Author"},
+        "ISBN-V1", "Publisher", 2026, Money::of(500));
 
+    Budget budget(Money::of(2000));
+    AcquisitionManager acq(catalog, budget);
+
+    // The cheapest vendor should be selected.
+    acq.addVendorOffer("V1", "Vendor A", Money::of(500));
+    acq.addVendorOffer("V1", "Vendor C", Money::of(480));
+    acq.addVendorOffer("V1", "Vendor B", Money::of(450));
+
+    CHECK(acq.quotePreTax("V1", 1) == Money::of(450));
+    CHECK(acq.quote("V1", 1) == Money::of(450));
+    CHECK(acq.canPurchase("V1", 1));
+
+    const auto& rec = acq.purchase("V1", 1);
+    CHECK(rec.approved);
+    CHECK(rec.preTaxCost == Money::of(450));
+    CHECK(rec.vendor == "Vendor B");
+
+    // Equal prices are resolved alphabetically.
+    Catalog tieCatalog;
+    tieCatalog.emplace<Book>(
+        "V2", "Tie Test Book", std::vector<std::string>{"Author"},
+        "ISBN-V2", "Publisher", 2026, Money::of(500));
+
+    Budget tieBudget(Money::of(2000));
+    AcquisitionManager tieAcq(tieCatalog, tieBudget);
+    tieAcq.addVendorOffer("V2", "Zeta", Money::of(400));
+    tieAcq.addVendorOffer("V2", "Alpha", Money::of(400));
+
+    const auto& tieRec = tieAcq.purchase("V2", 1);
+    CHECK(tieRec.vendor == "Alpha");
+    CHECK(tieRec.preTaxCost == Money::of(400));
+
+    // The order report should identify the chosen vendor.
+    std::ostringstream report;
+    acq.printReport(report);
+    CHECK(report.str().find("vendor: Vendor B") != std::string::npos);
+
+    // Invalid offers should be rejected.
+    CHECK_THROWS(
+        acq.addVendorOffer("V1", "", Money::of(100)),
+        std::invalid_argument);
+    CHECK_THROWS(
+        acq.addVendorOffer("V1", "Vendor D", Money::of(-1)),
+        std::invalid_argument);
+    CHECK_THROWS(
+        acq.addVendorOffer("V1", "Vendor A", Money::of(300)),
+        std::invalid_argument);
+    CHECK_THROWS(
+        acq.addVendorOffer("UNKNOWN", "Vendor X", Money::of(100)),
+        NotFoundError);
+}
 int main() {
     testMoney();
     testResourcesAndCost();
@@ -866,6 +922,7 @@ int main() {
     testTitleQuota();
     testCancellation();
     testDepartmentBudgets();
+    testVendors();
     std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
     return g_failures == 0 ? 0 : 1;
 }

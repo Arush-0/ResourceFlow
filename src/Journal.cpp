@@ -24,6 +24,17 @@ Money Journal::costFor(int copies) const {
     return applyPrintBulkDiscount(unitPrice() * copies * subscriptionYears_, copies);
 }
 
+Money Journal::costForAtPrice(int copies, Money vendorPrice) const {
+    requirePositive(copies);
+
+    if (vendorPrice.isNegative()) {
+        throw std::invalid_argument("vendor price must not be negative");
+    }
+
+    return applyPrintBulkDiscount(
+        vendorPrice * copies * subscriptionYears_, copies);
+}
+
 void Journal::printDetails(std::ostream& os) const {
     os << "  issn: " << issn_ << "\n"
        << "  issues per year: " << issuesPerYear_ << "\n"

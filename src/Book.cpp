@@ -34,6 +34,24 @@ Money Book::costFor(int copies) const {
     return applyPrintBulkDiscount(total, copies);  // Q5: -10% from 10 copies
 }
 
+Money Book::costForAtPrice(int copies, Money vendorPrice) const {
+    requirePositive(copies);
+
+    if (vendorPrice.isNegative()) {
+        throw std::invalid_argument("vendor price must not be negative");
+    }
+
+    Money total = vendorPrice * copies;
+
+    if (binding_ == Binding::Hardcover) {
+        const std::int64_t scaled =
+            total.minorUnits() * (100 + kHardcoverSurchargePercent);
+        total = Money::fromMinor((scaled + 50) / 100);
+    }
+
+    return applyPrintBulkDiscount(total, copies);
+}
+
 
 void Book::printDetails(std::ostream& os) const {
     os << "  authors: " << joinAuthors(authors_) << "\n"
