@@ -16,6 +16,7 @@ add_library(bookmgmt
     src/ElectronicResource.cpp
     src/Budget.cpp
     src/Catalog.cpp
+    src/LendingManager.cpp
     src/Acquisition.cpp
 )
 target_include_directories(bookmgmt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
