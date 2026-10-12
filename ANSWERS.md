@@ -4,7 +4,7 @@
 
 
 
-Journal publicly inherits from Resource and represents a print
+* Journal publicly inherits from Resource and represents a print
 
 journal subscription.
 
