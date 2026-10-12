@@ -1,5 +1,6 @@
 # Assignment_2 
-
+# ARUSH SAMANTH
+# MT26030
 ## Q1 - Journal
 * Journal publicly inherits from Resource and represents a print journal subscription.
 
